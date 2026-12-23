@@ -1,6 +1,6 @@
 # Ergebnisplan inklusive 1. Veränderungsnachweis "Verwaltung" (PDF, S. 45). Gesamtebene,
 # ganze Euro, vorangestelltes Minus bei Ergebnissen, Aufwendungen positiv gedruckt.
-# Annahme: Spalten 2023 und 2024 als Ergebnis, 2025 und 2026 als Plan, 2027 bis 2029 als Mittelfristplanung.
+# Tabellenkopf S. 45: Ergebnis 2023 | Plan 2024, 2025, 2026 | Mittelfristplanung 2027 bis 2029.
 name: koeln_pdf
 kommune: Stadt Köln
 ags: "05315000"
@@ -11,7 +11,7 @@ ebene: gesamt
 vorzeichen: {ertrag: gleich, aufwand: umkehr, ergebnis: gleich}
 spalten:
   - {jahr: 2023, art: ergebnis}
-  - {jahr: 2024, art: ergebnis}
+  - {jahr: 2024, art: ansatz}
   - {jahr: 2025, art: ansatz}
   - {jahr: 2026, art: ansatz}
   - {jahr: 2027, art: plan}
@@ -36,6 +36,7 @@ summenregeln:
   - {ziel: "28", summanden: ["26", "27"]}
 quelle:
   typ: pdf
-  muster: ["Ergebnisplan"]
+  # Nur die gültige Fassung "inkl. VN" (S. 45). Der Plan "vor VN" (S. 11) wird nicht gelesen.
+  muster: ['(?m)^\s*\d+\s+Ergebnisplan\s+inkl\.\s+VN\s*$']
   zeilentyp: zeilennummer
   kopf: []

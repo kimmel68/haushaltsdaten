@@ -35,11 +35,42 @@ summenregeln:
   - {ziel: "26", summanden: ["22", "25"]}
   - {ziel: "28", summanden: ["26", "27"]}
   - {ziel: "33", summanden: ["29..32"]}
+# Ab Zeile 27 heißen die Zeilen der Teilergebnispläne anders als die des Gesamtergebnisplans.
+tabellen:
+  - muster: "^Teilergebnisplan"
+    zeilen:
+      "27": {name: "Erträge aus internen Leistungsbeziehungen", konto_art: ertrag, kategorie: ertrag}
+      "28": {name: "Aufwendungen aus internen Leistungsbeziehungen", konto_art: aufwand, kategorie: aufwand}
+      "29": {name: "Jahresergebnis des Teilergebnisplans", konto_art: summe, kategorie: ergebnis}
+      "30": {name: "Globaler Minderaufwand", konto_art: aufwand, kategorie: aufwand}
+      "31": {name: "Jahresergebnis des Teilergebnisplans nach Abzug globaler Minderaufwand", konto_art: summe, kategorie: ergebnis}
+    summenregeln:
+      - {ziel: "10", summanden: ["1..9"]}
+      - {ziel: "17", summanden: ["11..16"]}
+      - {ziel: "18", summanden: ["10", "17"]}
+      - {ziel: "21", summanden: ["19", "20"]}
+      - {ziel: "22", summanden: ["18", "21"]}
+      - {ziel: "25", summanden: ["23", "24"]}
+      - {ziel: "26", summanden: ["22", "25"]}
+      - {ziel: "29", summanden: ["26", "27", "28"]}
+      - {ziel: "31", summanden: ["29", "30"]}
 quelle:
   typ: pdf
-  muster: ["Gesamtergebnisplan", "Teilergebnisplan"]
+  muster: ['Gesamtergebnisplan\s+Ergebnis', 'Teilergebnisplan\s+Ergebnis']
   zeilentyp: zeilennummer
   kopf:
-    - {muster: "^Produktbereich(?P<nr>\\d+)$", ebene: produktbereich}
-    - {muster: "^Gesamtergebnisplan", ebene: gesamt}
-  namen_muster: "^Haushaltsplan\\S*\\s+(?P<name>\\S+)"
+    - {muster: '^Produktbereich\s*(?P<nr>\d+)$', ebene: produktbereich}
+    - {muster: '^Amt\s*(?P<nr>\w{1,4})$', ebene: amt}
+    - {muster: '^Eigenbetrieb\s*(?P<nr>\w{1,4})$', ebene: eigenbetrieb}
+    - {muster: '^Gesamtergebnisplan', ebene: gesamt}
+  namen_muster: '^Haushaltsplan\s*\d{4}\s*/\s*\d{4}\s+(?P<name>.+?)(?:\s+zust\..*)?$'
+  # Die Sonderhaushalte haben eigene Gesamtergebnispläne und wiederholen Produktbereichsnummern.
+  abschnitte:
+    - muster: '(?s)(?=.*Produktbereich\s+017)(?=.*Amt\s+27\s+Interessentengesamtheiten)(?=.*Amt\s+28)'
+      kuerzel: Stiftungen
+      name: Sonderhaushalt Stiftungen
+      ebenen: [gesamt]
+    - muster: '^\s*Anlage\s*\d+\s+Sonderhaushalt\s*-\s*Grabpflegelegate'
+      kuerzel: Grabpflegelegate
+      name: Sonderhaushalt Grabpflegelegate
+      ebenen: [gesamt, produktbereich]

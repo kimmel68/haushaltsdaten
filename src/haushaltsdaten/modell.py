@@ -15,6 +15,7 @@ FELDER = (
     "produkt_name",
     "konto",
     "konto_name",
+    "konto_name_gedruckt",
     "konto_art",
     "art",
     "betrag",
@@ -25,7 +26,10 @@ FELDER = (
     "pruefstatus",
 )
 
-EBENEN = ("gesamt", "produktbereich", "produktgruppe", "produkt", "amt")
+EBENEN = (
+    "gesamt", "produktbereich", "produktgruppe", "produkt", "amt",
+    "eigenbetrieb", "sonderhaushalt", "bezirk", "psp_element",
+)
 KONTO_ARTEN = ("ertrag", "aufwand", "summe")
 ARTEN = ("entwurf", "ansatz", "ergebnis", "vorl_ergebnis", "plan")
 PRUEFSTATUS = ("ok", "abweichung", "ungeprueft")
@@ -55,7 +59,9 @@ class Zeile:
     code: str = ""
     block: str = ""
     kategorie: str = ""
-    pruefnotizen: list = field(default_factory=list)
+    konto_name_gedruckt: str = ""  # gedruckte Bezeichnung, nur wenn sie abweicht
+    tabelle: int = -1               # Nummer der Tabellenart im Profil (``tabellen``), sonst -1
+    fundstelle: Optional[tuple] = None  # (x0, oben, x1, unten) als Anteil der Seite
 
     def als_dict(self) -> dict:
         """Ausgabe-Darstellung mit Spalten in FELDER-Reihenfolge (Beträge als Text)."""
@@ -69,6 +75,7 @@ class Zeile:
             "produkt_name": self.produkt_name,
             "konto": self.konto,
             "konto_name": self.konto_name,
+            "konto_name_gedruckt": self.konto_name_gedruckt,
             "konto_art": self.konto_art,
             "art": self.art,
             "betrag": format(self.betrag, "f"),
@@ -93,6 +100,7 @@ class Abweichung:
     erwartet: Optional[str]
     gedruckt: Optional[str]
     meldung: str
+    betroffen: list = field(default_factory=list)  # [Seite, Stelle] aller Beträge der Regel
 
     def als_dict(self) -> dict:
         return {
@@ -105,6 +113,7 @@ class Abweichung:
             "erwartet": self.erwartet,
             "gedruckt": self.gedruckt,
             "meldung": self.meldung,
+            "betroffen": self.betroffen,
         }
 
 

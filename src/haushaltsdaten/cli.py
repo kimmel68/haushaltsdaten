@@ -12,7 +12,8 @@ from pathlib import Path
 from .ausgabe import lies_csv, pruefe_schema, schreibe_csv, schreibe_pruefbericht
 from .modell import HaushaltsFehler
 from .profil import ProfilFehler, liste_profile, lade_profil
-from .pruefung import pruefe
+from .fundstellen import schreibe_fundstellen
+from .pruefung import doppelte_schluessel, pruefe
 from .vergleich import vergleiche
 
 
@@ -62,6 +63,7 @@ def _befehl_einlesen(args) -> int:
     else:
         from .pdf_leser import lies_pdf
         zeilen, lesefehler, info = lies_pdf(pfad, profil, seiten=seiten, prozesse=args.prozesse)
+        hinweise = info.get("hinweise", [])
         if not info.get("seiten_gefunden"):
             raise HaushaltsFehler(
                 "keine passende Seite gefunden"
@@ -70,6 +72,8 @@ def _befehl_einlesen(args) -> int:
             )
 
     zeilen, abweichungen, statistik = pruefe(zeilen, profil)
+    zuordnung = [f for f in lesefehler if f.art == "zuordnung_fehlt"] + doppelte_schluessel(zeilen)
+    lesefehler = [f for f in lesefehler if f.art != "zuordnung_fehlt"]
     try:
         pruefe_schema(zeilen)
     except Exception as exc:  # jsonschema.ValidationError
@@ -90,19 +94,27 @@ def _befehl_einlesen(args) -> int:
         "summenregeln_verletzt": statistik["regeln_verletzt"],
         "abweichungen": [a.als_dict() for a in abweichungen],
         "lesefehler": [a.als_dict() for a in lesefehler],
+        "zuordnungsfehler": [a.als_dict() for a in zuordnung],
         "seiten": info.get("bericht_seiten", []),
         "hinweise": hinweise,
     }
     schreibe_pruefbericht(ausgabe / "pruefbericht.json", bericht)
+    if typ == "pdf":
+        schreibe_fundstellen(ausgabe, pfad, zeilen)
+    else:
+        (ausgabe / "fundstellen.json").unlink(missing_ok=True)
 
     print(f"{len(zeilen)} Zeilen geschrieben nach {ausgabe / 'haushaltsdaten.csv'}")
     print(
         f"Summenregeln geprüft: {statistik['regeln_geprueft']}, verletzt: {statistik['regeln_verletzt']}; "
         f"Zeilen ok: {bericht['zeilen_ok']}, Abweichung: {bericht['zeilen_abweichung']}, "
-        f"ungeprüft: {bericht['zeilen_ungeprueft']}; Lesefehler: {len(lesefehler)}"
+        f"ungeprüft: {bericht['zeilen_ungeprueft']}; Lesefehler: {len(lesefehler)}; "
+        f"Zuordnungsfehler: {len(zuordnung)}"
     )
+    for a in zuordnung[:10]:
+        print(f"{a.art}: Seite {a.quelle_seite}: {a.meldung}", file=sys.stderr)
     print(f"Prüfbericht: {ausgabe / 'pruefbericht.json'}")
-    return 1 if (abweichungen or lesefehler) else 0
+    return 1 if (abweichungen or lesefehler or zuordnung) else 0
 
 
 def _befehl_vergleiche(args) -> int:
@@ -140,6 +152,14 @@ def _befehl_profile(_args) -> int:
     return 0
 
 
+def _befehl_ansicht(args) -> int:
+    try:
+        from .ansicht import starte
+    except ImportError as exc:
+        raise HaushaltsFehler(f"Für die Ansicht fehlen Pakete (pip install .[ansicht]): {exc}") from exc
+    return starte(Path(args.ordner), Path(args.pdf) if args.pdf else None, args.port)
+
+
 def baue_parser() -> argparse.ArgumentParser:
     p = _Parser(prog="haushaltsdaten", description="Kommunale Haushaltspläne einlesen, prüfen, vergleichen.")
     unter = p.add_subparsers(dest="befehl", required=True, parser_class=_Parser)
@@ -158,6 +178,12 @@ def baue_parser() -> argparse.ArgumentParser:
     v.add_argument("b")
     v.add_argument("--json", help="Ergebnis zusätzlich als JSON schreiben")
     v.set_defaults(func=_befehl_vergleiche)
+
+    an = unter.add_parser("ansicht", help="Prüfansicht im Browser (nur auf diesem Rechner)")
+    an.add_argument("ordner", help="Ausgabeordner von 'einlesen'")
+    an.add_argument("--pdf", help="PDF-Datei, falls sie nicht mehr am ursprünglichen Ort liegt")
+    an.add_argument("--port", type=int, default=8765)
+    an.set_defaults(func=_befehl_ansicht)
 
     pr = unter.add_parser("profile", help="Verfügbare Profile auflisten")
     pr.set_defaults(func=_befehl_profile)

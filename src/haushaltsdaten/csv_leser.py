@@ -92,6 +92,8 @@ def lies_csv(pfad: Path, profil: dict) -> tuple:
             psp = PSP_RE.match(psp_text) if psp_text else None
             if psp:
                 produkt = {"ebene": "produkt", "nr": psp.group("nr"), "name": (psp.group("name") or "")}
+                if q.get("psp_ebene"):
+                    produkt.update(ebene="psp_element", nr=psp.group("psp"))
                 stelle = f"PSP {psp.group('psp')} {stelle}"
             else:
                 produkt = {"ebene": ebene_fix, "nr": "", "name": ""}

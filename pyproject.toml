@@ -17,7 +17,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-test = ["pytest"]
+ansicht = ["fastapi", "uvicorn"]
+test = ["pytest", "fastapi", "httpx"]
 
 [project.scripts]
 haushaltsdaten = "haushaltsdaten.cli:main"
@@ -26,7 +27,7 @@ haushaltsdaten = "haushaltsdaten.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-haushaltsdaten = ["*.json"]
+haushaltsdaten = ["*.json", "web/*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

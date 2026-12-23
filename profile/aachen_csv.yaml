@@ -23,5 +23,6 @@ quelle:
   jahreszeile: 1
   kopfzeilen: 2
   modus: kostenart
+  psp_ebene: true
   werte_spalten: [2, 3, 4, 5]
   konto_klassen: {"4": ertrag, "5": aufwand}

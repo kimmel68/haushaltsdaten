@@ -11,7 +11,20 @@
     "planjahr": {"type": "integer", "minimum": 1900, "maximum": 2200},
     "beschreibung": {"type": "string"},
     "erbt": {"type": "string"},
-    "ebene": {"enum": ["gesamt", "produktbereich", "produktgruppe", "produkt", "amt"]},
+    "ebene": {"enum": ["gesamt", "produktbereich", "produktgruppe", "produkt", "amt", "eigenbetrieb", "sonderhaushalt", "bezirk"]},
+    "tabellen": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["muster"],
+        "additionalProperties": false,
+        "properties": {
+          "muster": {"type": "string", "minLength": 1},
+          "zeilen": {"$ref": "#/properties/zeilen"},
+          "summenregeln": {"$ref": "#/properties/summenregeln"}
+        }
+      }
+    },
     "vorzeichen": {
       "type": "object",
       "required": ["ertrag", "aufwand", "ergebnis"],
@@ -70,6 +83,22 @@
       "required": ["typ"],
       "properties": {
         "typ": {"enum": ["xml", "csv", "pdf"]},
+        "psp_ebene": {"type": "boolean"},
+        "gruppen_muster": {"type": "string"},
+        "abschnitte": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["muster", "kuerzel", "name", "ebenen"],
+            "additionalProperties": false,
+            "properties": {
+              "muster": {"type": "string"},
+              "kuerzel": {"type": "string", "minLength": 1},
+              "name": {"type": "string"},
+              "ebenen": {"type": "array", "items": {"enum": ["gesamt", "produktbereich", "amt", "eigenbetrieb"]}}
+            }
+          }
+        },
         "konto_klassen": {
           "type": "object",
           "propertyNames": {"pattern": "^[0-9]$"},

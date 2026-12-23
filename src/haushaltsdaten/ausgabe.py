@@ -1,6 +1,7 @@
 """Schreiben und Lesen der CSV-Ausgabe, Prüfung gegen das JSON-Schema."""
 
 import csv
+import io
 import json
 from decimal import Decimal
 from importlib import resources
@@ -28,24 +29,32 @@ def pruefe_schema(zeilen: list) -> None:
             raise jsonschema.ValidationError(f"Zeile {nr}: {fehler[0].message}")
 
 
-def schreibe_csv(zeilen: list, pfad: Path, dezimal: str = "punkt") -> None:
+def csv_text(zeilen: list, dezimal: str = "punkt", zusatz: tuple = ()) -> str:
+    """Semikolon-CSV als Text. ``zusatz`` nennt weitere Betragsspalten (leer erlaubt)."""
+    felder = (*FELDER, *zusatz)
+    f = io.StringIO()
+    w = csv.writer(f, delimiter=";", lineterminator="\r\n")
+    w.writerow(felder)
+    for z in zeilen:
+        d = z.als_dict() if isinstance(z, Zeile) else z
+        zeile = []
+        for name in felder:
+            wert = d[name]
+            if name in ("betrag", "betrag_gedruckt") or (name in zusatz and wert != ""):
+                wert = formatiere_betrag(Decimal(wert), dezimal)
+            elif wert is None:
+                wert = ""
+            zeile.append(wert)
+        w.writerow(zeile)
+    return f.getvalue()
+
+
+def schreibe_csv(zeilen: list, pfad: Path, dezimal: str = "punkt", zusatz: tuple = ()) -> None:
     """Schreibt Semikolon-CSV in UTF-8 mit BOM."""
     pfad = Path(pfad)
     pfad.parent.mkdir(parents=True, exist_ok=True)
     with pfad.open("w", encoding="utf-8-sig", newline="") as f:
-        w = csv.writer(f, delimiter=";", lineterminator="\r\n")
-        w.writerow(FELDER)
-        for z in zeilen:
-            d = z.als_dict() if isinstance(z, Zeile) else z
-            zeile = []
-            for name in FELDER:
-                wert = d[name]
-                if name in ("betrag", "betrag_gedruckt"):
-                    wert = formatiere_betrag(Decimal(wert), dezimal)
-                elif wert is None:
-                    wert = ""
-                zeile.append(wert)
-            w.writerow(zeile)
+        f.write(csv_text(zeilen, dezimal, zusatz))
 
 
 def lies_csv(pfad: Path) -> list:

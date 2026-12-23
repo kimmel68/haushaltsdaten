@@ -19,6 +19,8 @@ import pdfplumber
 import pypdfium2
 
 from .aufbau import baue_zeile, lesefehler
+from .modell import Abweichung
+from .profil import tabellen_profil
 from .zahlen import lies_betrag
 
 NUMSET = frozenset("0123456789.,-+\u2212")
@@ -137,7 +139,7 @@ def _kante(x1: float, kanten: list) -> Optional[int]:
 def _spalten_zahlen(zeile: list, kanten: list) -> tuple:
     """Ordnet Zahlen über ihre rechte Kante zu.
 
-    Gibt (zuordnung, mehrfach, reste, erster_start) zurück: zuordnung maps Spaltenindex auf
+    Gibt (zuordnung, mehrfach, reste, erster_start, stellen) zurück: zuordnung maps Spaltenindex auf
     Text, mehrfach listet Doppelbelegungen, reste sind Zahlzeichen rechts vom ersten Betrag,
     die zu keiner Spalte gehören.
     """
@@ -152,6 +154,7 @@ def _spalten_zahlen(zeile: list, kanten: list) -> tuple:
                 nachgestellt[i - 1] = i
     suffix_idx = set(nachgestellt.values())
     zuordnung = {}
+    stellen = {}
     mehrfach = []
     verbraucht = set()
     erster_start = None
@@ -189,12 +192,13 @@ def _spalten_zahlen(zeile: list, kanten: list) -> tuple:
             mehrfach.append((spalte, text))
         else:
             zuordnung[spalte] = text
+            stellen[spalte] = teil
         erster_start = teil[0]["x0"] if erster_start is None else min(erster_start, teil[0]["x0"])
         j = k
     reste = []
     if erster_start is not None:
         reste = [c for i, c in enumerate(zeichen) if i not in verbraucht and c["x0"] >= erster_start - 0.5]
-    return zuordnung, mehrfach, reste, erster_start
+    return zuordnung, mehrfach, reste, erster_start, stellen
 
 
 def _kopf(kopfzeilen: list, profil: dict) -> dict:
@@ -222,14 +226,144 @@ def _kopf(kopfzeilen: list, profil: dict) -> dict:
             m = namen_re.search(text)
             if m and m.groupdict().get("name"):
                 ergebnis["name"] = m.group("name").strip()
+    ergebnis["gefunden"] = gefunden or not regeln
     return ergebnis
 
 
+def _kanten_aus_kopf(kopfzeilen: list, kanten_zeilen: list, spalten: list) -> list:
+    """Spaltenkanten mithilfe der Jahreszeile im Tabellenkopf.
+
+    Die Zahlen einer Spalte enden rechts vom Beginn ihrer Jahreszahl und vor dem Beginn der
+    nächsten. Kanten kommen aus Zahlen ungleich null; Spalten ohne solche Zahlen bekommen den
+    mittleren Abstand zur Jahreszahl (verschobene Nullen zählen dabei nicht).
+    """
+    jahre = [str(s["jahr"]) for s in spalten]
+    kopf = None
+    for zeile in kopfzeilen:
+        tokens = _zahl_token(zeile)
+        if [t[0] for t in tokens] == jahre:
+            kopf = tokens
+    if kopf is None:
+        return []
+    werte = []
+    for zeile, hat_label in kanten_zeilen:
+        for text, _x0, x1 in _zahl_token(zeile)[1 if hat_label else 0:]:
+            try:
+                werte.append((x1, lies_betrag(text), text))
+            except ValueError:
+                continue
+    kanten = []
+    for i, (_t, start, _x1) in enumerate(kopf):
+        ende = kopf[i + 1][1] if i + 1 < len(kopf) else float("inf")
+        fenster = [w for w in werte if start <= w[0] < ende]
+        kandidaten = [w[0] for w in fenster if w[1] != 0]
+        if not kandidaten and i == 0:
+            kandidaten = [w[0] for w in fenster if "," in w[2]]
+        kanten.append(max(kandidaten, key=lambda x: sum(abs(x - y) <= CLUSTER_TOL for y in kandidaten))
+                      if kandidaten else None)
+    abstaende = sorted(k - kopf[i][2] for i, k in enumerate(kanten) if k is not None and i > 0)
+    if abstaende:
+        mitte = abstaende[len(abstaende) // 2]
+        return [k if k is not None else kopf[i][2] + mitte for i, k in enumerate(kanten)]
+    if kanten[0] is None or len(kopf) < 3:
+        return []
+    # Nur die erste Spalte hat Beträge: gleich breite Spalten, Abstand wie zwischen den Jahreszahlen.
+    schritte = sorted(b[2] - a[2] for a, b in zip(kopf, kopf[1:]))
+    schritt = schritte[len(schritte) // 2]
+    return [k if k is not None else kanten[0] + i * schritt for i, k in enumerate(kanten)]
+
+
+NACHSATZ_RE = re.compile(r"^(Seite|Haushaltsplan|nachrichtlich|Nachrichtlich|\.\.\.|…|\d+$)")
+
+
+def _gedruckter_name(zeilen: list, idx: int, datenindizes: set, code: str, grenze: float) -> str:
+    """Bezeichnung einer Datenzeile samt umbrochener Folgezeilen links der Zahlenspalten."""
+    links = [c for c in zeilen[idx] if c["x0"] < grenze - 0.5]
+    text = re.sub(r"^\s*0?" + code + r"\b", "", _zeilentext(links)).strip()
+    text = re.sub(r"^(\+/-|[-+=])\s*", "", text)
+    oben = zeilen[idx][0]["top"]
+    start = zeilen[idx][0]["x0"]
+    for j in range(idx + 1, len(zeilen)):
+        folge = zeilen[j]
+        zusatz = _zeilentext(folge).strip()
+        if (j in datenindizes or folge[0]["top"] - oben > 14 or folge[0]["x0"] < start + 5
+                or folge[-1]["x1"] > grenze or NACHSATZ_RE.match(zusatz)):
+            break
+        oben = folge[0]["top"]
+        text = text[:-1] + zusatz if text.endswith("-") and zusatz[:1].islower() else f"{text} {zusatz}"
+    return text.strip()
+
+
+def _vergleichsform(name: str) -> str:
+    """Bezeichnung ohne Zeilenverweise in Klammern, Satzzeichen und Groß-/Kleinschreibung."""
+    ohne = re.sub(r"\([^()]*\d[^()]*\)\s*-?\s*$", "", name)
+    return re.sub(r"[\W_]+", "", ohne).lower()
+
+
+def _rahmen(seite, chars: list) -> tuple:
+    b, h = float(seite.width), float(seite.height)
+    anteil = (min(c["x0"] for c in chars) / b, min(c["top"] for c in chars) / h,
+              max(c["x1"] for c in chars) / b, max(c["bottom"] for c in chars) / h)
+    return tuple(round(min(1.0, max(0.0, v)), 4) for v in anteil)
+
+
+VERSATZ_TOL = 4.5  # so weit darf eine Summenzeile von ihren Beträgen versetzt gedruckt sein
+
+
+def _nur_zahlen(zeile: list) -> bool:
+    return all(c["text"] in NUMSET for c in zeile) and len(_zahl_token(zeile)) >= 2
+
+
+def _verbinde_versetzte_summen(zeilen: list, summen_re: re.Pattern) -> list:
+    """Fügt eine Summenzeile ohne Werte mit der direkt darüber oder darunter versetzt
+    gedruckten reinen Zahlenzeile zusammen."""
+    ergebnis = list(zeilen)
+    for i, zeile in enumerate(ergebnis):
+        if zeile is None or not summen_re.match(_zeilentext(zeile)) or _zahl_token(zeile):
+            continue
+        for j in (i - 1, i + 1):
+            if 0 <= j < len(ergebnis) and ergebnis[j] and _nur_zahlen(ergebnis[j]) \
+                    and abs(ergebnis[j][0]["top"] - zeile[0]["top"]) <= VERSATZ_TOL:
+                ergebnis[i] = sorted([*zeile, *ergebnis[j]], key=lambda c: c["x0"])
+                ergebnis[j] = None
+                break
+    return [z for z in ergebnis if z is not None]
+
+
 PSP_RE = re.compile(r"^\s*PSP-Element\s+(?P<psp>\S+)")
+
+
+def _psp_name(zeilen: list, idx: int, treffer, belegt: set) -> str:
+    """Name eines PSP-Elements: in derselben Zeile hinter der Nummer, sonst in der Zeile darüber."""
+    text = _zeilentext(zeilen[idx]).strip()
+    rest = text[text.index(treffer.group("psp")) + len(treffer.group("psp")):].strip()
+    rest = re.sub(r"\s*B-\d+$", "", rest)  # abgeschnittener Verantwortlicher am Zeilenende
+    if rest or not PSP_RE.match(text):
+        return rest
+    if idx == 0 or (idx - 1) in belegt:
+        return ""
+    davor = _zeilentext(zeilen[idx - 1]).strip()
+    if re.match(r"(EUR\b|Kostenart\b|Vorl\.|\d{4}\b|Ergebnisplan\b|Bezirk\b)", davor):
+        return ""
+    return davor
+
+
+def _trage_psp_namen_ein(zeilen: list, bericht: list) -> None:
+    """Hängt den Namen des PSP-Elements an den Bereichsnamen an (Produkt – Vorhaben)."""
+    namen = {}
+    for b in sorted(bericht, key=lambda b: b["seite"]):
+        for nr, name in b.pop("psp_namen", {}).items():
+            if name:
+                namen.setdefault(nr, name)
+    for z in zeilen:
+        name = namen.get(z.produkt_nr.rsplit("/", 1)[-1] if z.ebene == "bezirk" else z.produkt_nr)
+        if name and name != z.produkt_name:
+            z.produkt_name = f"{z.produkt_name} – {name}"
+
 CARRY = "\x00vorherige-seite"  # Block wird nach dem Zusammenführen der Seiten aufgelöst
 
 
-def lies_seite(seite, profil: dict, seitenzahl: int, datei: str) -> tuple:
+def lies_seite(seite, profil: dict, seitenzahl: int, datei: str, abschnitt: int = -1) -> tuple:
     """Liest eine Seite. Gibt (zeilen, lesefehler, seitenbericht) zurück.
 
     Mit ``zeilentyp: kostenart`` gehört jede Zeile zum zuletzt genannten
@@ -246,14 +380,22 @@ def lies_seite(seite, profil: dict, seitenzahl: int, datei: str) -> tuple:
     ausschluss_re = re.compile(q["ausschluss_muster"]) if q.get("ausschluss_muster") else None
 
     zeilen = _zeilen_aus_zeichen(seite.chars)
+    if summen_re is not None:
+        zeilen = _verbinde_versetzte_summen(zeilen, summen_re)
+    gruppen_re = re.compile(q["gruppen_muster"]) if q.get("gruppen_muster") else None
     daten = []  # (zeile, match, art): art ist "daten", "summe" oder "psp"
+    datenindizes = {}  # id(zeile) -> Zeilenindex
     erste = None
     for idx, zeile in enumerate(zeilen):
+        datenindizes[id(zeile)] = idx
         text = _zeilentext(zeile)
         if ausschluss_re is not None and ausschluss_re.search(text):
             continue  # z. B. Punktfüllungen im Inhaltsverzeichnis: keine Tabellenzeile
         if zeilentyp == "kostenart":
             psp = PSP_RE.match(text)
+            # Zwischenüberschriften stehen links; der gleiche Text im Seitenkopf steht weiter rechts.
+            if psp is None and gruppen_re is not None and zeile[0]["x0"] < float(seite.width) * 0.2:
+                psp = gruppen_re.match(text)
             if psp:
                 daten.append((zeile, psp, "psp"))
                 erste = idx if erste is None else erste
@@ -273,20 +415,54 @@ def lies_seite(seite, profil: dict, seitenzahl: int, datei: str) -> tuple:
         return [], [], {"seite": seitenzahl, "datenzeilen": 0}
 
     produkt = _kopf(zeilen[:erste], profil)
+    if not produkt.pop("gefunden"):
+        kopftext = " | ".join(_zeilentext(z).strip() for z in zeilen[:min(erste, 4)])
+        meldung = f"Keine Kopfregel passt, Zeilen dieser Seite nicht übernommen. Kopf: {kopftext}"
+        fehlt = Abweichung("zuordnung_fehlt", datei, seitenzahl, "Seite", None, "", None, None, meldung)
+        return [], [fehlt], {"seite": seitenzahl, "datenzeilen": 0}
+    nummer = -1
+    for i, variante in enumerate(profil.get("tabellen", [])):
+        if any(re.search(variante["muster"], _zeilentext(z).strip()) for z in zeilen[:erste]):
+            nummer = i
+            break
+    profil_tabelle = tabellen_profil(profil, nummer)
+    if abschnitt >= 0:
+        a = q["abschnitte"][abschnitt]
+        if produkt["ebene"] in a["ebenen"]:
+            if produkt["ebene"] == "gesamt":
+                produkt = {"ebene": "sonderhaushalt", "nr": a["kuerzel"], "name": a["name"]}
+            else:
+                produkt = {"ebene": "sonderhaushalt", "nr": f"{a['kuerzel']}/{produkt['nr']}",
+                           "name": f"{a['name']}: {produkt['name']}"}
+    psp_ebene = bool(q.get("psp_ebene"))
     kanten_zeilen = [(zeile, art == "daten") for zeile, _m, art in daten if art in ("daten", "summe")]
     kanten = _kanten(kanten_zeilen)
     if len(kanten) != len(spalten):
         kanten = _kanten(kanten_zeilen, ohne_null=False)
     if len(kanten) != len(spalten):
+        kanten = _kanten_aus_kopf(zeilen[:erste], kanten_zeilen, spalten)
+    if len(kanten) != len(spalten):
+        kanten = _kanten(kanten_zeilen, ohne_null=False)
         meldung = f"{len(kanten)} Zahlenspalten auf der Seite gefunden, das Profil erwartet {len(spalten)}"
         return [], [lesefehler(datei, seitenzahl, "Seite", None, meldung)], {"seite": seitenzahl, "datenzeilen": 0}
 
     ausgabe, fehler = [], []
     zaehler = 0
     psp = None
+    psp_namen = {}
+    belegt = {datenindizes[id(d[0])] for d in daten}
+    if zeilentyp == "kostenart":
+        # Beträge ohne Bezeichnung dürfen nicht still wegfallen.
+        for zeile in zeilen[erste:]:
+            zahlen = [t for t in _zahl_token(zeile) if "." in t[0] or "," in t[0]]
+            if len(zahlen) >= 2 and _nur_zahlen(zeile):
+                fehler.append(lesefehler(datei, seitenzahl, "Zahlenzeile", None,
+                                         "Zahlen ohne Bezeichnung: " + _zeilentext(zeile)))
     for zeile, m, art in daten:
         if art == "psp":
             psp = m.group("psp")
+            name = _psp_name(zeilen, datenindizes[id(zeile)], m, belegt)
+            psp_namen[psp] = psp_namen.get(psp) or name
             continue
         if art == "summe":
             code = summen_namen[m.group("label")]
@@ -311,13 +487,14 @@ def lies_seite(seite, profil: dict, seitenzahl: int, datei: str) -> tuple:
         else:
             # Summenzeile: gehört zum PSP-Element der Seite, sonst (Fortsetzungsseite) zum letzten davor
             block = psp or CARRY
-        zuordnung, mehrfach, reste, erster_start = _spalten_zahlen(zeile, kanten)
+        zuordnung, mehrfach, reste, erster_start, stellen = _spalten_zahlen(zeile, kanten)
         if reste and not mehrfach:
             # Nullen ohne eigene Kante füllen die freien Spalten in Reihenfolge, wenn die Anzahl passt.
             freie = [i for i in range(len(spalten)) if i not in zuordnung]
             if len(reste) == len(freie) and all(c["text"] == "0" for c in reste):
-                for i, _c in zip(freie, reste):
+                for i, c in zip(freie, reste):
                     zuordnung[i] = "0"
+                    stellen[i] = [c]
                 reste = []
         if zeilentyp == "kostenart" and art == "daten":
             namen_teil = [c for c in zeile if erster_start is None or c["x0"] < erster_start - 0.5]
@@ -349,46 +526,78 @@ def lies_seite(seite, profil: dict, seitenzahl: int, datei: str) -> tuple:
                 ok = False
         if not ok:
             continue
+        eigen = produkt
+        if psp_ebene:
+            element = psp or CARRY
+            if produkt["ebene"] == "bezirk":
+                eigen = {**produkt, "nr": f"{produkt['name']}/{element}"}
+            else:
+                eigen = {**produkt, "ebene": "psp_element", "nr": element}
         try:
-            ausgabe.extend(
+            neu = (
                 baue_zeile(
-                    profil,
+                    profil_tabelle,
                     datei=datei,
                     seite=seitenzahl,
                     stelle=stelle,
                     block=block,
-                    produkt=produkt,
+                    produkt=eigen,
                     code=code,
                     konto_name_quelle=konto_name,
                     werte=werte,
                     kategorie_vorgabe=kategorie_vorgabe,
                 )
             )
+            gedruckt = ""
+            if zeilentyp == "zeilennummer" and erster_start is not None:
+                gedruckt = _gedruckter_name(zeilen, datenindizes[id(zeile)],
+                                            {datenindizes[id(d[0])] for d in daten}, code, erster_start)
+                if _vergleichsform(gedruckt) == _vergleichsform(neu[0].konto_name):
+                    gedruckt = ""
+            for i, z in enumerate(neu):
+                z.tabelle = nummer
+                z.konto_name_gedruckt = gedruckt
+                if i in stellen:
+                    z.fundstelle = _rahmen(seite, stellen[i])
+                else:
+                    hoehe = _rahmen(seite, zeile)
+                    z.fundstelle = (round((kanten[i] - 30) / float(seite.width), 4), hoehe[1],
+                                    round(kanten[i] / float(seite.width), 4), hoehe[3])
+            ausgabe.extend(neu)
             zaehler += 1
         except ValueError as exc:
             fehler.append(lesefehler(datei, seitenzahl, stelle, None, str(exc)))
-    return ausgabe, fehler, {"seite": seitenzahl, "datenzeilen": zaehler, "psp_ende": psp}
+    return ausgabe, fehler, {"seite": seitenzahl, "datenzeilen": zaehler, "psp_ende": psp, "psp_namen": psp_namen}
 
 
-def _vorfilter(pfad: str, muster: list, seiten: Optional[tuple]) -> list:
-    """Seitennummern (1-basiert), deren Text eines der Suchmuster enthält (pypdfium2, schnell)."""
+def _vorfilter(pfad: str, muster: list, seiten: Optional[tuple], abschnitte: list = ()) -> tuple:
+    """Schnelle Vorauswahl mit pypdfium2.
+
+    Gibt (Treffer, Zuordnung Seite -> Abschnitt) zurück. Treffer sind die Seitennummern
+    (1-basiert), deren Text ein Suchmuster enthält. Ein Abschnitt beginnt auf der Seite, die sein
+    Muster trifft, und gilt bis zum nächsten; dafür wird immer ab Seite 1 gelesen.
+    """
     regeln = [re.compile(m) for m in muster]
-    treffer = []
+    starts = [re.compile(a["muster"]) for a in abschnitte]
+    treffer, abschnitt_je_seite = [], {}
     doc = pypdfium2.PdfDocument(pfad)
     try:
         gesamt = len(doc)
         von, bis = (1, gesamt) if seiten is None else (max(1, seiten[0]), min(gesamt, seiten[1]))
-        for nr in range(von, bis + 1):
+        aktuell = -1
+        for nr in range(1 if starts else von, bis + 1):
             page = doc[nr - 1]
             tp = page.get_textpage()
             text = tp.get_text_range()
             tp.close()
             page.close()
-            if any(r.search(text) for r in regeln):
+            aktuell = next((i for i, r in enumerate(starts) if r.search(text)), aktuell)
+            if nr >= von and any(r.search(text) for r in regeln):
                 treffer.append(nr)
+                abschnitt_je_seite[nr] = aktuell
     finally:
         doc.close()
-    return treffer
+    return treffer, abschnitt_je_seite
 
 
 def _arbeite_stapel(args) -> tuple:
@@ -397,41 +606,97 @@ def _arbeite_stapel(args) -> tuple:
     datei = Path(pfad).name
     zeilen, fehler, bericht = [], [], []
     with pdfplumber.open(pfad) as pdf:
-        for nr in seitenliste:
-            z, f, b = lies_seite(pdf.pages[nr - 1], profil, nr, datei)
+        for nr, abschnitt in seitenliste:
+            z, f, b = lies_seite(pdf.pages[nr - 1], profil, nr, datei, abschnitt)
             zeilen.extend(z)
             fehler.extend(f)
             bericht.append(b)
+            pdf.pages[nr - 1].close()
     return zeilen, fehler, bericht
 
 
-def _loese_psp_auf(zeilen: list, bericht: list) -> None:
-    """Zeilen ohne PSP-Element auf der Seite gehören zum PSP-Element der letzten Seite davor."""
+def _verbinde_folgeseiten(zeilen: list) -> None:
+    """Führt Folgeseiten derselben Tabelle zu einem Block zusammen.
+
+    Folgeseite heißt: unmittelbar nächste Seite, gleiche Zuordnung und Tabellenart, und die
+    Zeilennummern laufen weiter.
+    """
+    je_seite = defaultdict(list)
+    for z in zeilen:
+        je_seite[z.quelle_seite].append(z)
+    vorher = None  # (Seite, Kennung, höchste Zeilennummer, Block)
+    for seite in sorted(je_seite):
+        liste = je_seite[seite]
+        z = liste[0]
+        kennung = (z.tabelle, z.ebene, z.produkt_nr, z.produkt_name)
+        codes = [int(x.code) for x in liste if x.code.isdigit()]
+        if not codes:
+            vorher = None
+            continue
+        block = z.block
+        if vorher and seite == vorher[0] + 1 and kennung == vorher[1] and min(codes) > vorher[2]:
+            block = vorher[3]
+            for x in liste:
+                x.block = block
+        vorher = (seite, kennung, max(codes), block)
+
+
+def _entferne_wiederholte_seiten(zeilen: list) -> list:
+    """Lässt eine Seite weg, die die Seite davor vollständig wiederholt (gleicher Bereich,
+    gleiche Zeilen, gleiche Beträge), und gibt dazu Hinweise zurück."""
+    je_seite = defaultdict(list)
+    for z in zeilen:
+        je_seite[z.quelle_seite].append(z)
+    inhalt = {
+        seite: [(z.tabelle, z.ebene, z.produkt_nr, z.produkt_name, z.code, z.haushaltsjahr, z.betrag_gedruckt)
+                for z in liste]
+        for seite, liste in je_seite.items()
+    }
+    doppelt = [s for s in sorted(inhalt) if inhalt.get(s - 1) == inhalt[s]]
+    zeilen[:] = [z for z in zeilen if z.quelle_seite not in doppelt]
+    return [f"Seite {s} wiederholt Seite {s - 1} unverändert und wurde nicht doppelt übernommen" for s in doppelt]
+
+
+def _loese_psp_auf(zeilen: list, bericht: list) -> list:
+    """Zeilen ohne PSP-Element auf der Seite gehören zum PSP-Element der letzten Seite davor.
+
+    Gibt die Fehler für Zeilen zurück, zu denen es kein PSP-Element gibt.
+    """
     nach_seite = defaultdict(list)
     for z in zeilen:
         nach_seite[z.quelle_seite].append(z)
     carry = None
+    fehler = []
     for b in sorted(bericht, key=lambda b: b["seite"]):
         nr = b["seite"]
         for z in nach_seite.get(nr, []):
             if z.block == CARRY:
                 z.block = carry or f"seite{nr}"
+            if CARRY in z.produkt_nr:
+                if carry:
+                    z.produkt_nr = z.produkt_nr.replace(CARRY, carry)
+                elif not any(f.quelle_seite == nr for f in fehler):
+                    fehler.append(Abweichung("zuordnung_fehlt", z.quelle_datei, nr, "Seite", None, "",
+                                             None, None, "Kein PSP-Element zu diesen Zeilen gefunden"))
         if b.get("psp_ende"):
             carry = b["psp_ende"]
+    zeilen[:] = [z for z in zeilen if CARRY not in z.produkt_nr]
+    return fehler
 
 
 def lies_pdf(pfad: Path, profil: dict, seiten: Optional[tuple] = None, prozesse: int = 1) -> tuple:
     """Liest alle Seiten, die ein Suchmuster treffen. Gibt (zeilen, lesefehler, info) zurück."""
     q = profil["quelle"]
     pfad = str(pfad)
-    treffer = _vorfilter(pfad, q["muster"], seiten)
+    treffer, abschnitte = _vorfilter(pfad, q["muster"], seiten, q.get("abschnitte", []))
     info = {"seiten_gefunden": bool(treffer), "bericht_seiten": []}
     if not treffer:
         return [], [], info
 
     prozesse = max(1, min(prozesse, os.cpu_count() or 1, len(treffer)))
     stuecke = max(1, -(-len(treffer) // (prozesse * 4)))
-    teile = [treffer[i:i + stuecke] for i in range(0, len(treffer), stuecke)]
+    aufgaben = [(nr, abschnitte[nr]) for nr in treffer]
+    teile = [aufgaben[i:i + stuecke] for i in range(0, len(aufgaben), stuecke)]
     auftraege = [(pfad, profil, t) for t in teile]
     if prozesse == 1:
         ergebnisse = [_arbeite_stapel(a) for a in auftraege]
@@ -444,7 +709,12 @@ def lies_pdf(pfad: Path, profil: dict, seiten: Optional[tuple] = None, prozesse:
         zeilen.extend(z)
         fehler.extend(f)
         bericht.extend(b)
-    _loese_psp_auf(zeilen, bericht)
+    fehler.extend(_loese_psp_auf(zeilen, bericht))
+    _trage_psp_namen_ein(zeilen, bericht)
+    info["hinweise"] = []
+    if q.get("zeilentyp", "zeilennummer") == "zeilennummer":
+        info["hinweise"] = _entferne_wiederholte_seiten(zeilen)
+        _verbinde_folgeseiten(zeilen)
     zeilen.sort(key=lambda z: (z.quelle_seite or 0, z.haushaltsjahr, z.code))
     info["bericht_seiten"] = sorted(bericht, key=lambda b: b["seite"])
     info["seiten_gefunden"] = bool(bericht)

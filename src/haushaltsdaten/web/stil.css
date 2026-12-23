@@ -1,0 +1,39 @@
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.4 system-ui, sans-serif; color: #111; background: #fff; }
+header { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; padding: .5rem 1rem; border-bottom: 1px solid #bbb; }
+h1 { font-size: 1.1rem; margin: 0 auto 0 0; }
+h2 { font-size: 1rem; margin: 0 0 .5rem; }
+h3 { font-size: .95rem; margin: .8rem 0 .3rem; }
+#meldungen { padding: .3rem 1rem; background: #fff4d6; max-height: 30vh; overflow: auto; }
+main { display: grid; grid-template-columns: 220px minmax(0, 1.4fr) minmax(0, 1fr); gap: .8rem; padding: .8rem; height: calc(100vh - 3.5rem); }
+nav, #mitte, #rechts { min-height: 0; overflow: auto; }
+nav { display: flex; flex-direction: column; gap: .3rem; }
+.haken { display: flex; gap: .4rem; align-items: center; }
+#bereiche { list-style: none; margin: 0; padding: 0; overflow: auto; flex: 1; border: 1px solid #ccc; }
+#bereiche button { width: 100%; text-align: left; border: 0; border-bottom: 1px solid #eee; background: none; padding: .35rem .5rem; font: inherit; cursor: pointer; }
+#bereiche button[aria-current="true"] { background: #dbe8ff; }
+#bereiche small { display: block; color: #555; }
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+th, td { border: 1px solid #ddd; padding: 0; text-align: right; white-space: nowrap; }
+thead th { position: sticky; top: 0; background: #f0f0f0; padding: .25rem .4rem; }
+tbody th { text-align: left; white-space: normal; min-width: 9rem; font-weight: normal; position: sticky; left: 0; background: #fff; padding: .2rem .4rem; }
+tbody th small { display: block; color: #555; }
+td button { display: block; width: 100%; border: 0; background: none; font: inherit; text-align: right; padding: .2rem .25rem; cursor: pointer; }
+td button.abweichung { background: #ffd9d6; }
+td button.ungeprueft { background: #fff1c2; }
+td button.korrigiert { background: #dff3d8; }
+td button[aria-pressed="true"] { outline: 3px solid #1456c8; outline-offset: -3px; }
+.legende { color: #555; margin: 0 0 .4rem; }
+#korrektur { display: grid; gap: .3rem; max-width: 30rem; }
+input, textarea, button { font: inherit; }
+#blatt-rahmen { overflow: auto; border: 1px solid #ccc; max-height: calc(100vh - 7rem); }
+#blatt { position: relative; }
+#bild { display: block; width: 100%; }
+#marke { position: absolute; border: 3px solid #e0006c; background: rgba(255, 230, 0, .3); pointer-events: none; }
+:focus-visible { outline: 3px solid #1456c8; }
+@media (max-width: 1099px) {
+  main { display: block; height: auto; }
+  main > * { margin-bottom: 1rem; }
+  #bereiche { max-height: 35vh; }
+  #mitte { overflow-x: auto; }
+}

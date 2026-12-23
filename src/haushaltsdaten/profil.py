@@ -105,18 +105,32 @@ def pruefe_profil(profil: dict) -> None:
         ort = "/".join(str(p) for p in e.absolute_path) or "(Wurzel)"
         raise ProfilFehler(f"Profil {Path(profil['_pfad']).name}: Feld {ort}: {e.message}")
 
-    zeilen = profil["zeilen"]
-    for regel in profil.get("summenregeln", []):
-        for teil in [regel["ziel"], *regel["summanden"]]:
-            for code in _codes(teil):
-                if code not in zeilen and not code.startswith("summe_"):
-                    raise ProfilFehler(
-                        f"Profil {Path(profil['_pfad']).name}: Summenregel für Zeile {regel['ziel']} "
-                        f"nennt Zeile {code}, die nicht definiert ist"
-                    )
+    varianten = [tabellen_profil(profil, i) for i in range(len(profil.get("tabellen", [])))]
+    for variante in [profil, *varianten]:
+        zeilen = variante["zeilen"]
+        for regel in variante.get("summenregeln", []):
+            for teil in [regel["ziel"], *regel["summanden"]]:
+                for code in _codes(teil):
+                    if code not in zeilen and not code.startswith("summe_"):
+                        raise ProfilFehler(
+                            f"Profil {Path(profil['_pfad']).name}: Summenregel für Zeile {regel['ziel']} "
+                            f"nennt Zeile {code}, die nicht definiert ist"
+                        )
     jahre = [s["jahr"] for s in profil["spalten"]]
     if len(set(jahre)) != len(jahre):
         raise ProfilFehler(f"Profil {Path(profil['_pfad']).name}: Jahre in 'spalten' doppelt")
+
+
+def tabellen_profil(profil: dict, nummer: int) -> dict:
+    """Profil für eine Tabellenart: Zeilen ergänzt bzw. ersetzt, Summenregeln ersetzt."""
+    if nummer < 0:
+        return profil
+    variante = profil["tabellen"][nummer]
+    return {
+        **profil,
+        "zeilen": {**profil["zeilen"], **variante.get("zeilen", {})},
+        "summenregeln": variante.get("summenregeln", profil.get("summenregeln", [])),
+    }
 
 
 def _codes(ausdruck: str) -> list:

@@ -1,6 +1,7 @@
 """Summenregeln prüfen. Gerechnet wird mit ``betrag`` (vereinheitlicht).
 
-Eine Regel gilt je Block (Quelldatei und PSP-Element bzw. Zeilenblock), Haushaltsjahr und Art.
+Eine Regel gilt je Bereich und Block (Quelldatei und PSP-Element bzw. Zeilenblock), Haushaltsjahr
+und Art. Der Bereich gehört dazu, weil dasselbe PSP-Element im selben Plan mehrfach stehen kann (beim Produkt und beim Bezirk).
 Summanden ``art:<konto_art>`` nehmen alle Kostenarten dieser Art im Block auf, auch wenn
 dieselbe Kostenart mehrfach vorkommt.
 """
@@ -10,7 +11,7 @@ from decimal import Decimal
 
 from .aufbau import einheit
 from .modell import Abweichung
-from .profil import zeilen_codes
+from .profil import tabellen_profil, zeilen_codes
 
 def _art_terme(ausdruck: str):
     return ausdruck[4:] if ausdruck.startswith("art:") else None
@@ -42,11 +43,10 @@ def pruefe(zeilen: list, profil: dict) -> tuple:
     Zeilen erhalten ``pruefstatus``: ``abweichung`` wenn sie in einer verletzten Regel stehen,
     ``ok`` wenn sie in einer geprüften Regel ohne Abweichung stehen, sonst ``ungeprueft``.
     """
-    regeln = profil.get("summenregeln", [])
-    basis = defaultdict(list)     # (datei, block, jahr, art) -> Zeilen
+    basis = defaultdict(list)     # (datei, (ebene, nr, block), jahr, art) -> Zeilen
     doppelt = 0
     for z in zeilen:
-        basis[(z.quelle_datei, z.block, z.haushaltsjahr, z.art)].append(z)
+        basis[(z.quelle_datei, (z.ebene, z.produkt_nr, z.block), z.haushaltsjahr, z.art)].append(z)
 
     gruppen = []  # (schluessel, zeilen nach Code, Kostenarten des Blocks)
     for schluessel, liste in basis.items():
@@ -63,7 +63,8 @@ def pruefe(zeilen: list, profil: dict) -> tuple:
     regeln_verletzt = 0
     for schluessel, nach, alle in gruppen:
         datei, block, jahr, art = schluessel
-        for regel in regeln:
+        nummer = next(z.tabelle for liste in nach.values() for z in liste)
+        for regel in tabellen_profil(profil, nummer).get("summenregeln", []):
             ziel = regel["ziel"]
             ziel_rows = nach.get(ziel, [])
             if len(ziel_rows) != 1:
@@ -93,6 +94,7 @@ def pruefe(zeilen: list, profil: dict) -> tuple:
                         regel=text,
                         erwartet=format(summe, "f"),
                         gedruckt=format(ziel_z.betrag, "f"),
+                        betroffen=[[t.quelle_seite, t.quelle_stelle] for t in [*teile, ziel_z]],
                         meldung=(
                             f"{ort}Summe {ziel} weicht ab: erwartet {format(summe, 'f')}, "
                             f"gedruckt {format(ziel_z.betrag, 'f')} (Toleranz {format(tol, 'f')})"
@@ -114,3 +116,29 @@ def pruefe(zeilen: list, profil: dict) -> tuple:
         "doppelte_zeilen": doppelt,
     }
     return zeilen, abweichungen, statistik
+
+
+def doppelte_schluessel(zeilen: list) -> list:
+    """Meldet Schlüssel (Ebene, Nummer, Konto, Jahr), die aus PDF-Zeilen mehrfach entstehen.
+
+    Folgeseiten derselben Tabelle haben verschiedene Zeilennummern und fallen nicht darunter.
+    Je Bereich und Seitengruppe entsteht eine Meldung.
+    """
+    schluessel = defaultdict(list)
+    for z in zeilen:
+        if z.quelle_seite is not None:
+            schluessel[(z.ebene, z.produkt_nr, z.konto, z.haushaltsjahr)].append(z)
+    gruppen = defaultdict(list)
+    for (ebene, nr, _konto, _jahr), liste in schluessel.items():
+        if len(liste) > 1:
+            seiten = tuple(sorted({z.quelle_seite for z in liste}))
+            gruppen[(liste[0].quelle_datei, ebene, nr, seiten)].append(liste[0])
+    meldungen = []
+    for (datei, ebene, nr, seiten), liste in gruppen.items():
+        text = ", ".join(str(s) for s in seiten)
+        meldungen.append(Abweichung(
+            art="doppelter_schluessel", quelle_datei=datei, quelle_seite=seiten[0], zeile=liste[0].konto,
+            haushaltsjahr=None, regel="", erwartet=None, gedruckt=None,
+            meldung=f"{ebene} {nr}: {len(liste)} Schlüssel mehrfach vorhanden, Seiten {text}",
+        ))
+    return meldungen

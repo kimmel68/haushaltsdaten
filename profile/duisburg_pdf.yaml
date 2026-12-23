@@ -1,5 +1,5 @@
 # Haushaltsplan 2025/2026 (PDF, Seiten um 90 Grad gedreht). Teilergebnispläne je Amt
-# (Kopf "Amt5100"), nachgestelltes Minus bei negativen Werten, Aufwendungen positiv gedruckt.
+# (Kopf "Amt 5100") und Produktbereich, dazu der Gesamtergebnisplan, nachgestelltes Minus bei negativen Werten, Aufwendungen positiv gedruckt.
 name: duisburg_pdf
 kommune: Stadt Duisburg
 ags: "05112000"
@@ -32,11 +32,27 @@ summenregeln:
   - {ziel: "26", summanden: ["22", "25"]}
   - {ziel: "29", summanden: ["26", "27", "28"]}
   - {ziel: "31", summanden: ["29", "30"]}
+tabellen:
+  - muster: "^Gesamtergebnisplan"
+    zeilen:
+      "27": {name: "Globaler Minderaufwand", konto_art: aufwand, kategorie: aufwand}
+      "28": {name: "Jahresergebnis nach Abzug globaler Minderaufwand", konto_art: summe, kategorie: ergebnis}
+    summenregeln:
+      - {ziel: "10", summanden: ["1..9"]}
+      - {ziel: "17", summanden: ["11..16"]}
+      - {ziel: "18", summanden: ["10", "17"]}
+      - {ziel: "21", summanden: ["19", "20"]}
+      - {ziel: "22", summanden: ["18", "21"]}
+      - {ziel: "25", summanden: ["23", "24"]}
+      - {ziel: "26", summanden: ["22", "25"]}
+      - {ziel: "28", summanden: ["26", "27"]}
 quelle:
   typ: pdf
-  muster: ["Teilergebnisplan"]
+  muster: ['Gesamtergebnisplan\s+Ergebnis\s*\(', 'Teilergebnisplan\s+Ergebnis']
   zeilentyp: zeilennummer
-  ausschluss_muster: "\\.{4,}|…{2,}"
+  ausschluss_muster: '\.{4,}|…{2,}'
   kopf:
-    - {muster: "^Amt(?P<nr>\\d+)$", ebene: amt}
-  namen_muster: "^Haushaltsplan\\S*\\s+(?P<name>.+?)(?:\\s+zust\\.|$)"
+    - {muster: '^Produktbereich\s*(?P<nr>\d+)$', ebene: produktbereich}
+    - {muster: '^Amt\s*(?P<nr>\d+)$', ebene: amt}
+    - {muster: '^Gesamtergebnisplan', ebene: gesamt}
+  namen_muster: '^Haushaltsplan\s*\d{4}\s*/\s*\d{4}\s+(?P<name>.+?)(?:\s+zust\..*)?$'

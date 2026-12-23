@@ -27,6 +27,11 @@ quelle:
   zeilentyp: kostenart
   kopf:
     - {muster: "Produkt (?P<nr>\\d{6})", ebene: produkt}
+    - {muster: "^Bezirk (?P<name>.+)$", ebene: bezirk}
+  # Ein Produkt besteht aus mehreren PSP-Elementen mit denselben Kostenarten: Bereich ist das PSP-Element.
+  psp_ebene: true
+  # In den Bezirksübersichten folgen auf die PSP-Elemente Summen je Profit Center: eigener Bereich.
+  gruppen_muster: '^\s*(?P<psp>Profit Center \d{6}-\d{3}|Bezirk Aachen - .+)'
   namen_muster: "Produkt \\d{6} (?P<name>.+)$"
   summen_muster: "^\\s*(?P<label>Ertrag|Aufwand|Ergebnis)(?=\\s|$)"
   summen: {Ertrag: summe_ertrag, Aufwand: summe_aufwand, Ergebnis: summe_ergebnis}

@@ -4,7 +4,7 @@
   "type": "object",
   "required": [
     "ags", "kommune", "haushaltsjahr", "planjahr", "ebene", "produkt_nr", "produkt_name",
-    "konto", "konto_name", "konto_art", "art", "betrag", "betrag_gedruckt",
+    "konto", "konto_name", "konto_name_gedruckt", "konto_art", "art", "betrag", "betrag_gedruckt",
     "quelle_datei", "quelle_seite", "quelle_stelle", "pruefstatus"
   ],
   "additionalProperties": false,
@@ -13,11 +13,12 @@
     "kommune": {"type": "string", "minLength": 1},
     "haushaltsjahr": {"type": "integer", "minimum": 1900, "maximum": 2200},
     "planjahr": {"type": "integer", "minimum": 1900, "maximum": 2200},
-    "ebene": {"enum": ["gesamt", "produktbereich", "produktgruppe", "produkt", "amt"]},
+    "ebene": {"enum": ["gesamt", "produktbereich", "produktgruppe", "produkt", "amt", "eigenbetrieb", "sonderhaushalt", "bezirk", "psp_element"]},
     "produkt_nr": {"type": "string"},
     "produkt_name": {"type": "string"},
     "konto": {"type": "string", "minLength": 1},
     "konto_name": {"type": "string"},
+    "konto_name_gedruckt": {"type": "string"},
     "konto_art": {"enum": ["ertrag", "aufwand", "summe"]},
     "art": {"enum": ["entwurf", "ansatz", "ergebnis", "vorl_ergebnis", "plan"]},
     "betrag": {"type": "string", "pattern": "^-?[0-9]+(\\.[0-9]+)?$"},

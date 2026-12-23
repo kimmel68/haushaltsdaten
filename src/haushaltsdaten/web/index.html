@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Haushaltsdaten prüfen</title>
+<link rel="stylesheet" href="/static/stil.css">
+</head>
+<body>
+<header>
+  <h1 id="titel">Haushaltsdaten prüfen</h1>
+  <a href="/api/csv" download>CSV herunterladen (alles)</a>
+  <a id="csv-auswahl" href="/api/csv" download>CSV herunterladen (gefiltert)</a>
+</header>
+<details id="meldungen" hidden><summary></summary><ul></ul></details>
+<main>
+  <nav aria-label="Bereiche">
+    <label for="suche">Bereich suchen</label>
+    <input id="suche" type="search" autocomplete="off">
+    <label class="haken"><input id="nur-abweichung" type="checkbox"> nur Abweichungen</label>
+    <label class="haken"><input id="nur-ungeprueft" type="checkbox"> nur ungeprüft</label>
+    <ul id="bereiche"></ul>
+  </nav>
+  <section id="mitte" aria-label="Beträge">
+    <h2 id="bereich-titel">Bitte links einen Bereich wählen</h2>
+    <p class="legende">! Abweichung &nbsp; ? ungeprüft &nbsp; * von Hand korrigiert. Vorzeichen wie in der CSV: Aufwand negativ.</p>
+    <div id="tabelle"></div>
+    <div id="detail" hidden>
+      <h3 id="d-titel"></h3>
+      <p id="d-text"></p>
+      <ul id="d-abweichungen"></ul>
+      <form id="korrektur">
+        <label for="k-betrag">Richtiger Betrag</label>
+        <input id="k-betrag" required inputmode="decimal">
+        <label for="k-grund">Begründung (Pflicht)</label>
+        <textarea id="k-grund" rows="2" required></textarea>
+        <button type="submit">Korrektur speichern</button>
+        <span id="k-meldung" role="status"></span>
+      </form>
+    </div>
+  </section>
+  <section id="rechts" aria-label="PDF-Seite">
+    <h2 id="seite-titel">PDF-Seite</h2>
+    <div id="blatt-rahmen" tabindex="0">
+      <div id="blatt" hidden><img id="bild" alt="Seite aus dem Haushaltsplan"><div id="marke" hidden></div></div>
+    </div>
+  </section>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>
