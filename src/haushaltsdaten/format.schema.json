@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Haushaltsdaten: eine Zeile je Betrag",
+  "type": "object",
+  "required": [
+    "ags", "kommune", "haushaltsjahr", "planjahr", "ebene", "produkt_nr", "produkt_name",
+    "konto", "konto_name", "konto_art", "art", "betrag", "betrag_gedruckt",
+    "quelle_datei", "quelle_seite", "quelle_stelle", "pruefstatus"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "ags": {"type": "string", "pattern": "^[0-9]{8}$"},
+    "kommune": {"type": "string", "minLength": 1},
+    "haushaltsjahr": {"type": "integer", "minimum": 1900, "maximum": 2200},
+    "planjahr": {"type": "integer", "minimum": 1900, "maximum": 2200},
+    "ebene": {"enum": ["gesamt", "produktbereich", "produktgruppe", "produkt", "amt"]},
+    "produkt_nr": {"type": "string"},
+    "produkt_name": {"type": "string"},
+    "konto": {"type": "string", "minLength": 1},
+    "konto_name": {"type": "string"},
+    "konto_art": {"enum": ["ertrag", "aufwand", "summe"]},
+    "art": {"enum": ["entwurf", "ansatz", "ergebnis", "vorl_ergebnis", "plan"]},
+    "betrag": {"type": "string", "pattern": "^-?[0-9]+(\\.[0-9]+)?$"},
+    "betrag_gedruckt": {"type": "string", "pattern": "^-?[0-9]+(\\.[0-9]+)?$"},
+    "quelle_datei": {"type": "string", "minLength": 1},
+    "quelle_seite": {"type": ["integer", "null"], "minimum": 1},
+    "quelle_stelle": {"type": "string"},
+    "pruefstatus": {"enum": ["ok", "abweichung", "ungeprueft"]}
+  }
+}

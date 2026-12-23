@@ -1,0 +1,27 @@
+# Haushaltsplanentwurf 2026, Ergebnisplanung (CSV, cp1252, Komma). Das ist der ENTWURF und eine
+# andere Fassung als die PDF: Abweichungen zur PDF sind erwartet. Zeilen 1 ist die Jahreszeile,
+# Zeile 2 die Art-Zeile. Spalte 1 nennt PSP-Element und Produkt, Spalte 2 die Kostenart.
+name: aachen_csv
+kommune: Stadt Aachen
+ags: "05334002"
+planjahr: 2026
+beschreibung: Haushaltsplanentwurf 2026, Ergebnisplanung (Entwurf, nicht die PDF-Fassung)
+erbt: nrw_ergebnisplan.yaml
+ebene: produkt
+vorzeichen: {ertrag: umkehr, aufwand: umkehr, ergebnis: umkehr}
+spalten:
+  - {jahr: 2026, art: entwurf}
+  - {jahr: 2027, art: entwurf}
+  - {jahr: 2028, art: entwurf}
+  - {jahr: 2029, art: entwurf}
+zeilen: {}
+summenregeln: []
+quelle:
+  typ: csv
+  kodierung: cp1252
+  trennzeichen: ","
+  jahreszeile: 1
+  kopfzeilen: 2
+  modus: kostenart
+  werte_spalten: [2, 3, 4, 5]
+  konto_klassen: {"4": ertrag, "5": aufwand}

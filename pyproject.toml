@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "haushaltsdaten"
+version = "0.1.0"
+description = "Kommunale Haushaltsplaene (PDF, CSV, XML) einlesen, pruefen und vergleichen"
+requires-python = ">=3.10"
+license = { text = "GPL-3.0-or-later" }
+dependencies = [
+    "pdfplumber",
+    "pypdfium2",
+    "pyyaml",
+    "jsonschema",
+    "lxml",
+]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+haushaltsdaten = "haushaltsdaten.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+haushaltsdaten = ["*.json"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+markers = ["langsam: lange Laufzeit (ganze Dokumente), standardmaessig ausgelassen mit -m 'not langsam'"]

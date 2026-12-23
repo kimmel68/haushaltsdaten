@@ -1,0 +1,47 @@
+# Gesamtergebnisplan 2025/2026 als CSV (Semikolon, UTF-8 mit BOM, Dezimalpunkt).
+# Aufwendungen sind positiv gedruckt, Ergebnisse mit Vorzeichen.
+name: dortmund_csv
+kommune: Stadt Dortmund
+ags: "05913000"
+planjahr: 2025
+beschreibung: Gesamtergebnisplan 2025/2026 (Haushaltsansatz und Planung)
+erbt: nrw_ergebnisplan.yaml
+ebene: gesamt
+vorzeichen: {ertrag: gleich, aufwand: umkehr, ergebnis: gleich}
+spalten:
+  - {jahr: 2023, art: ergebnis}
+  - {jahr: 2024, art: ansatz}
+  - {jahr: 2025, art: ansatz}
+  - {jahr: 2026, art: ansatz}
+  - {jahr: 2027, art: plan}
+  - {jahr: 2028, art: plan}
+  - {jahr: 2029, art: plan}
+zeilen:
+  "27": {name: "Globaler Minderaufwand", konto_art: aufwand, kategorie: aufwand}
+  "28": {name: "Jahresergebnis nach Abzug globaler Minderaufwand", konto_art: summe, kategorie: ergebnis}
+  "29": {name: "Erträge Anlagenabgänge", konto_art: ertrag, kategorie: ertrag}
+  "30": {name: "Aufwendungen Anlagenabgänge", konto_art: aufwand, kategorie: aufwand}
+  "31": {name: "Erträge Wertveränderungen Finanzanlagen", konto_art: ertrag, kategorie: ertrag}
+  "32": {name: "Aufwand Wertveränderungen Finanzanlagen", konto_art: aufwand, kategorie: aufwand}
+  "33": {name: "Verrechnungssaldo", konto_art: summe, kategorie: ergebnis}
+summenregeln:
+  - {ziel: "10", summanden: ["1..9"]}
+  - {ziel: "17", summanden: ["11..16"]}
+  - {ziel: "18", summanden: ["10", "17"]}
+  - {ziel: "21", summanden: ["19", "20"]}
+  - {ziel: "22", summanden: ["18", "21"]}
+  - {ziel: "25", summanden: ["23", "24"]}
+  - {ziel: "26", summanden: ["22", "25"]}
+  - {ziel: "28", summanden: ["26", "27"]}
+  - {ziel: "33", summanden: ["29..32"]}
+quelle:
+  typ: csv
+  kodierung: utf-8-sig
+  trennzeichen: ";"
+  kopfzeilen: 1
+  modus: zeilennummer
+  zeile_spalte: 1
+  name_spalte: 4
+  werte_spalten: [5, 6, 7, 8, 9, 10, 11]
+  dezimal: punkt
+  ebene: gesamt

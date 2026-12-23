@@ -1,0 +1,72 @@
+"""Schreiben und Lesen der CSV-Ausgabe, Prüfung gegen das JSON-Schema."""
+
+import csv
+import json
+from decimal import Decimal
+from importlib import resources
+from pathlib import Path
+
+import jsonschema
+
+from .modell import FELDER, Abweichung, Zeile
+from .zahlen import formatiere_betrag, lies_betrag
+
+
+def lade_schema() -> dict:
+    """Liest das JSON-Schema des Ausgabeformats aus dem Paket."""
+    text = resources.files("haushaltsdaten").joinpath("format.schema.json").read_text(encoding="utf-8")
+    return json.loads(text)
+
+
+def pruefe_schema(zeilen: list) -> None:
+    """Prüft jede Zeile (als dict) gegen das Schema. Wirft jsonschema.ValidationError."""
+    schema = lade_schema()
+    validator = jsonschema.Draft202012Validator(schema)
+    for nr, z in enumerate(zeilen, start=1):
+        fehler = sorted(validator.iter_errors(z.als_dict() if isinstance(z, Zeile) else z), key=str)
+        if fehler:
+            raise jsonschema.ValidationError(f"Zeile {nr}: {fehler[0].message}")
+
+
+def schreibe_csv(zeilen: list, pfad: Path, dezimal: str = "punkt") -> None:
+    """Schreibt Semikolon-CSV in UTF-8 mit BOM."""
+    pfad = Path(pfad)
+    pfad.parent.mkdir(parents=True, exist_ok=True)
+    with pfad.open("w", encoding="utf-8-sig", newline="") as f:
+        w = csv.writer(f, delimiter=";", lineterminator="\r\n")
+        w.writerow(FELDER)
+        for z in zeilen:
+            d = z.als_dict() if isinstance(z, Zeile) else z
+            zeile = []
+            for name in FELDER:
+                wert = d[name]
+                if name in ("betrag", "betrag_gedruckt"):
+                    wert = formatiere_betrag(Decimal(wert), dezimal)
+                elif wert is None:
+                    wert = ""
+                zeile.append(wert)
+            w.writerow(zeile)
+
+
+def lies_csv(pfad: Path) -> list:
+    """Liest eine Ausgabe-CSV zurück in dicts mit Decimal-Beträgen."""
+    with Path(pfad).open("r", encoding="utf-8-sig", newline="") as f:
+        reader = csv.DictReader(f, delimiter=";")
+        if reader.fieldnames is None or list(reader.fieldnames) != list(FELDER):
+            raise ValueError(f"Spaltenkopf passt nicht zum Ausgabeformat: {pfad}")
+        zeilen = []
+        for row in reader:
+            d = dict(row)
+            d["haushaltsjahr"] = int(d["haushaltsjahr"])
+            d["planjahr"] = int(d["planjahr"])
+            d["quelle_seite"] = int(d["quelle_seite"]) if d["quelle_seite"] != "" else None
+            d["betrag"] = str(lies_betrag(d["betrag"]))
+            d["betrag_gedruckt"] = str(lies_betrag(d["betrag_gedruckt"]))
+            zeilen.append(d)
+    return zeilen
+
+
+def schreibe_pruefbericht(pfad: Path, bericht: dict) -> None:
+    pfad = Path(pfad)
+    pfad.parent.mkdir(parents=True, exist_ok=True)
+    pfad.write_text(json.dumps(bericht, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

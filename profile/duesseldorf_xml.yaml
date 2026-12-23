@@ -1,0 +1,67 @@
+# Teilergebnisplaene 2026 (Entwurf) als XML. Die Datei beginnt mit BOM und deklariert
+# iso-8859-1, ist aber UTF-8: deshalb kodierung utf-8 (die Deklaration wird verworfen).
+name: duesseldorf_xml
+kommune: Landeshauptstadt Düsseldorf
+ags: "05111000"
+planjahr: 2026
+beschreibung: Teilergebnispläne Entwurf 2026, je Modul ein Produkt
+erbt: nrw_ergebnisplan.yaml
+ebene: produkt
+vorzeichen: {ertrag: gleich, aufwand: gleich, ergebnis: gleich}
+spalten:
+  - {jahr: 2024, art: ergebnis}
+  - {jahr: 2025, art: ansatz}
+  - {jahr: 2026, art: ansatz}
+  - {jahr: 2027, art: plan}
+  - {jahr: 2028, art: plan}
+  - {jahr: 2029, art: plan}
+zeilen:
+  "27": {name: "Erträge aus internen Leistungsbeziehungen", konto_art: ertrag, kategorie: ertrag}
+  "28": {name: "Aufwendungen aus internen Leistungsbeziehungen", konto_art: aufwand, kategorie: aufwand}
+  "29": {name: "Teilergebnis", konto_art: summe, kategorie: ergebnis}
+  "30": {name: "Globaler Minderaufwand", konto_art: aufwand, kategorie: aufwand}
+  "31": {name: "Teilergebnis nach Abzug globaler Minderaufwand", konto_art: summe, kategorie: ergebnis}
+  "32": {name: "Konsumtive Deltaplanung", konto_art: summe, kategorie: ergebnis}
+  "33": {name: "Investitionstätigkeit - Einzahlungen", konto_art: summe, kategorie: ergebnis}
+  "34": {name: "Investitionstätigkeit - Auszahlungen", konto_art: summe, kategorie: ergebnis}
+  "35": {name: "Investitionstätigkeit - GWG und Festwerte", konto_art: summe, kategorie: ergebnis}
+  "36": {name: "Finanzierungstätigkeit", konto_art: summe, kategorie: ergebnis}
+  "37": {name: "---Einstellung in pauschale EWB", konto_art: summe, kategorie: ergebnis}
+  "38": {name: "---Einstellung in PWB", konto_art: summe, kategorie: ergebnis}
+  "39": {name: "davon Erlass, Niederschlagung, Aussetzung der Vollziehung", konto_art: summe, kategorie: ergebnis}
+  "40": {name: "Ordentliche Aufwendungen", konto_art: summe, kategorie: ergebnis}
+  "41": {name: "Ordentliches Ergebnis (Zeilen 10 und 17)", konto_art: summe, kategorie: ergebnis}
+  "42": {name: "Finanzerträge", konto_art: ertrag, kategorie: ertrag}
+  "43": {name: "Zinsen und sonstige Finanzaufwendungen", konto_art: aufwand, kategorie: aufwand}
+  "44": {name: "Finanzergebnis (Zeilen 19 und 20)", konto_art: summe, kategorie: ergebnis}
+  "45": {name: "Ergebnis der laufenden Verwaltungstätigkeit (Zeilen 18 und 21)", konto_art: summe, kategorie: ergebnis}
+  "46": {name: "Außerordentliche Erträge", konto_art: ertrag, kategorie: ertrag}
+  "47": {name: "Außerordentliche Aufwendungen", konto_art: aufwand, kategorie: aufwand}
+  "48": {name: "Außerordentliches Ergebnis (Zeilen 23 und 24)", konto_art: summe, kategorie: ergebnis}
+  "49": {name: "Ergebnis - vor Berücksichtigung der internen Leistungsbeziehungen (Zeilen 22 und 25)", konto_art: summe, kategorie: ergebnis}
+  "50": {name: "Erträge aus internen Leistungsbeziehungen", konto_art: ertrag, kategorie: ertrag}
+  "51": {name: "Aufwendungen aus internen Leistungsbeziehungen", konto_art: aufwand, kategorie: aufwand}
+  "52": {name: "Teilergebnis (Zeilen 26, 27 und 28)", konto_art: summe, kategorie: ergebnis}
+  "53": {name: "globale Minderausgabe", konto_art: aufwand, kategorie: aufwand}
+  "54": {name: "Teilergebnis nach Abzug globaler Minderaufwand (Zeilen 29 und 30)", konto_art: summe, kategorie: ergebnis}
+summenregeln:
+  - {ziel: "10", summanden: ["1..9"]}
+  - {ziel: "17", summanden: ["11..16"]}
+  - {ziel: "18", summanden: ["10", "17"]}
+  - {ziel: "21", summanden: ["19", "20"]}
+  - {ziel: "22", summanden: ["18", "21"]}
+  - {ziel: "25", summanden: ["23", "24"]}
+  - {ziel: "26", summanden: ["22", "25"]}
+  - {ziel: "29", summanden: ["26", "27", "28"]}
+quelle:
+  typ: xml
+  kodierung: utf-8
+  modul: module/modul
+  kopf: ueberschriften/uberschrift
+  kopf_nr: nr
+  kopf_name: bezeichnung
+  position: positionen/position
+  zeile_feld: ROW_NR
+  name_feld: ROW_TEXT
+  unterzeilen_praefixe: ["davon ", "---"]
+  felder: [RE_VVJ, ANS_VJ, ANS_PLJ, PLAN_FJ1, PLAN_FJ2, PLAN_FJ3]

@@ -1,0 +1,36 @@
+# Teilergebnispläne 2026 (Entwurf) als PDF, 228 Seiten: Seite 1 Deckblatt, Seiten 2 bis 228
+# je ein Teilergebnisplan (ein Produkt). Zeile 26 bricht um. Werte im Format 1.234,56.
+name: duesseldorf_pdf
+kommune: Landeshauptstadt Düsseldorf
+ags: "05111000"
+planjahr: 2026
+beschreibung: Teilergebnispläne Entwurf 2026, je Seite ein Produkt
+erbt: nrw_ergebnisplan.yaml
+ebene: produkt
+vorzeichen: {ertrag: gleich, aufwand: gleich, ergebnis: gleich}
+spalten:
+  - {jahr: 2024, art: ergebnis}
+  - {jahr: 2025, art: ansatz}
+  - {jahr: 2026, art: ansatz}
+  - {jahr: 2027, art: plan}
+  - {jahr: 2028, art: plan}
+  - {jahr: 2029, art: plan}
+summenregeln:
+  - {ziel: "10", summanden: ["1..9"]}
+  - {ziel: "17", summanden: ["11..16"]}
+  - {ziel: "18", summanden: ["10", "17"]}
+  - {ziel: "21", summanden: ["19", "20"]}
+  - {ziel: "22", summanden: ["18", "21"]}
+  - {ziel: "25", summanden: ["23", "24"]}
+  - {ziel: "26", summanden: ["22", "25"]}
+  - {ziel: "29", summanden: ["26", "27", "28"]}
+zeilen:
+  "27": {name: "Erträge aus internen Leistungsbeziehungen", konto_art: ertrag, kategorie: ertrag}
+  "28": {name: "Aufwendungen aus internen Leistungsbeziehungen", konto_art: aufwand, kategorie: aufwand}
+  "29": {name: "Teilergebnis", konto_art: summe, kategorie: ergebnis}
+quelle:
+  typ: pdf
+  muster: ["Teilergebnisplan"]
+  zeilentyp: zeilennummer
+  kopf:
+    - {muster: "^(?P<nr>\\d{7})\\s+(?P<name>.+)$", ebene: produkt}

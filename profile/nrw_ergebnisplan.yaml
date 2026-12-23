@@ -1,0 +1,40 @@
+# Gemeinsame Zeilen und Summenregeln eines Ergebnisplans nach NKF (NRW).
+# Zeilen 1 bis 26 sind in allen NRW-Kommunen gleich. Ab Zeile 27 legt jede
+# Kommune eigene Zeilen fest (siehe die Profile, die diese Datei erben).
+# Schlüssel "zeilen" sind Zeilennummern in Anführungszeichen (Text).
+# kategorie bestimmt das Vorzeichen (ertrag / aufwand / ergebnis), konto_art die Ausgabe.
+zeilen:
+  "1": {name: "Steuern und ähnliche Abgaben", konto_art: ertrag, kategorie: ertrag}
+  "2": {name: "Zuwendungen und allgemeine Umlagen", konto_art: ertrag, kategorie: ertrag}
+  "3": {name: "Sonstige Transfererträge", konto_art: ertrag, kategorie: ertrag}
+  "4": {name: "Öffentlich-rechtliche Leistungsentgelte", konto_art: ertrag, kategorie: ertrag}
+  "5": {name: "Privatrechtliche Leistungsentgelte", konto_art: ertrag, kategorie: ertrag}
+  "6": {name: "Kostenerstattungen und Kostenumlagen", konto_art: ertrag, kategorie: ertrag}
+  "7": {name: "Sonstige ordentliche Erträge", konto_art: ertrag, kategorie: ertrag}
+  "8": {name: "Aktivierte Eigenleistungen", konto_art: ertrag, kategorie: ertrag}
+  "9": {name: "Bestandsveränderungen", konto_art: ertrag, kategorie: ertrag}
+  "10": {name: "Ordentliche Erträge", konto_art: summe, kategorie: ertrag}
+  "11": {name: "Personalaufwendungen", konto_art: aufwand, kategorie: aufwand}
+  "12": {name: "Versorgungsaufwendungen", konto_art: aufwand, kategorie: aufwand}
+  "13": {name: "Aufwendungen für Sach- und Dienstleistungen", konto_art: aufwand, kategorie: aufwand}
+  "14": {name: "Bilanzielle Abschreibungen", konto_art: aufwand, kategorie: aufwand}
+  "15": {name: "Transferaufwendungen", konto_art: aufwand, kategorie: aufwand}
+  "16": {name: "Sonstige ordentliche Aufwendungen", konto_art: aufwand, kategorie: aufwand}
+  "17": {name: "Ordentliche Aufwendungen", konto_art: summe, kategorie: aufwand}
+  "18": {name: "Ordentliches Ergebnis", konto_art: summe, kategorie: ergebnis}
+  "19": {name: "Finanzerträge", konto_art: ertrag, kategorie: ertrag}
+  "20": {name: "Zinsen und sonstige Finanzaufwendungen", konto_art: aufwand, kategorie: aufwand}
+  "21": {name: "Finanzergebnis", konto_art: summe, kategorie: ergebnis}
+  "22": {name: "Ergebnis der laufenden Verwaltungstätigkeit", konto_art: summe, kategorie: ergebnis}
+  "23": {name: "Außerordentliche Erträge", konto_art: ertrag, kategorie: ertrag}
+  "24": {name: "Außerordentliche Aufwendungen", konto_art: aufwand, kategorie: aufwand}
+  "25": {name: "Außerordentliches Ergebnis", konto_art: summe, kategorie: ergebnis}
+  "26": {name: "Ergebnis vor Berücksichtigung der internen Leistungsbeziehungen", konto_art: summe, kategorie: ergebnis}
+summenregeln:
+  - {ziel: "10", summanden: ["1..9"]}
+  - {ziel: "17", summanden: ["11..16"]}
+  - {ziel: "18", summanden: ["10", "17"]}
+  - {ziel: "21", summanden: ["19", "20"]}
+  - {ziel: "22", summanden: ["18", "21"]}
+  - {ziel: "25", summanden: ["23", "24"]}
+  - {ziel: "26", summanden: ["22", "25"]}

@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Profil einer Kommune (YAML)",
+  "type": "object",
+  "required": ["name", "kommune", "ags", "planjahr", "vorzeichen", "spalten", "zeilen", "quelle"],
+  "additionalProperties": false,
+  "properties": {
+    "name": {"type": "string", "minLength": 1},
+    "kommune": {"type": "string", "minLength": 1},
+    "ags": {"type": "string", "pattern": "^[0-9]{8}$"},
+    "planjahr": {"type": "integer", "minimum": 1900, "maximum": 2200},
+    "beschreibung": {"type": "string"},
+    "erbt": {"type": "string"},
+    "ebene": {"enum": ["gesamt", "produktbereich", "produktgruppe", "produkt", "amt"]},
+    "vorzeichen": {
+      "type": "object",
+      "required": ["ertrag", "aufwand", "ergebnis"],
+      "additionalProperties": false,
+      "properties": {
+        "ertrag": {"enum": ["gleich", "umkehr"]},
+        "aufwand": {"enum": ["gleich", "umkehr"]},
+        "ergebnis": {"enum": ["gleich", "umkehr"]}
+      }
+    },
+    "spalten": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["jahr", "art"],
+        "additionalProperties": false,
+        "properties": {
+          "jahr": {"type": "integer", "minimum": 1900, "maximum": 2200},
+          "art": {"enum": ["entwurf", "ansatz", "ergebnis", "vorl_ergebnis", "plan"]}
+        }
+      }
+    },
+    "zeilen": {
+      "type": "object",
+      "propertyNames": {"pattern": "^[0-9]{1,2}$"},
+      "additionalProperties": {
+        "type": "object",
+        "required": ["name", "konto_art", "kategorie"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {"type": "string", "minLength": 1},
+          "konto_art": {"enum": ["ertrag", "aufwand", "summe"]},
+          "kategorie": {"enum": ["ertrag", "aufwand", "ergebnis"]}
+        }
+      }
+    },
+    "summenregeln": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["ziel", "summanden"],
+        "additionalProperties": false,
+        "properties": {
+          "ziel": {"type": "string", "pattern": "^([0-9]{1,2}|summe_[a-z]+)$"},
+          "summanden": {
+            "type": "array",
+            "minItems": 1,
+            "items": {"type": "string", "pattern": "^([0-9]{1,2}(\\.\\.[0-9]{1,2})?|art:[a-z]+|summe_[a-z]+)$"}
+          }
+        }
+      }
+    },
+    "quelle": {
+      "type": "object",
+      "required": ["typ"],
+      "properties": {
+        "typ": {"enum": ["xml", "csv", "pdf"]},
+        "konto_klassen": {
+          "type": "object",
+          "propertyNames": {"pattern": "^[0-9]$"},
+          "additionalProperties": {"enum": ["ertrag", "aufwand"]}
+        }
+      }
+    }
+  }
+}
