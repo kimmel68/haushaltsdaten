@@ -366,14 +366,17 @@ CARRY = "\x00vorherige-seite"  # Block wird nach dem Zusammenführen der Seiten 
 
 JAHR_RE = re.compile(r"(19|20)\d\d")
 # Beträge in Tausend oder Millionen: Die Profile rechnen in Euro.
-_EURO = r"(?:€|EURO?)"
-_EINHEIT = (rf"T[\s-]?{_EURO}|k[\s-]?{_EURO}|Tsd\.?|in\s+Tausend|Tausend[\s-]?{_EURO}"
-            rf"|(?:in|x|×)\s*1[.\s]?000(?![.,]?\d)|1[.\s]?000\s?{_EURO}"
-            r"|Mio\.?|Mrd\.?|Million(?:en)?|Milliarden?")
+_EURO = r"(?:€|EUR(?:OS?)?)"
+_TRENNER = r"[\s.\-\u00ad]{0,2}"  # „T €“, „T. €“, „T-€“; in PDFs ist der Strich oft ein weiches Trennzeichen
+_TAUSEND = r"1[.\s'’]?000(?:,00)?"
+_EINHEIT = (rf"[TkM]{_TRENNER}{_EURO}|TDE|Tsd\.?|in\s+Tausend(?:en)?|Tausend{_TRENNER}{_EURO}"
+            rf"|(?:in|x|×)\s*(?:{_EURO}\s*)?{_TAUSEND}(?![.,]?\d)|{_TAUSEND}\s?{_EURO}|{_EURO}\s*\(000\)"
+            rf"|Mill\.?\s*{_EURO}|Mio\.?|Mrd\.?|Million(?:en)?|Milliarden?")
 EINHEIT_RE = re.compile(rf"(?<![A-Za-zÄÖÜäöüß\d.,])({_EINHEIT})(?![A-Za-zÄÖÜäöüß\d])", re.IGNORECASE)
 # Unter der Tabelle stehen auch Sätze mit Beträgen („kostet 2 Mio. €“). Dort zählt nur eine Angabe zur Einheit.
 EINHEIT_FUSS_RE = re.compile(
-    rf"(?:^|\b(?:Angaben?|Beträge|Werte|Zahlen|alles)\b[^.]*?\s)\W*(?:in\s+)?({_EINHEIT})(?:\s*{_EURO})?\W*$", re.IGNORECASE)
+    r"(?:^|\b(?:Angaben?|Beträge|Werte|Zahlen|alles)\b[^.]*?\s(?:(?<!\d\s)|(?<=20\d\d\s))|\bAnsatz\b[^.]*?\s(?=in\s))\W*(?:in\s+)?"
+    rf"({_EINHEIT})(?:{_TRENNER}{_EURO})?\W*$", re.IGNORECASE)
 
 
 def _jahreszeile(zeile: list, mindestens: int) -> Optional[list]:

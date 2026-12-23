@@ -60,7 +60,9 @@ def test_fehlende_jahreszeile_und_tausend_euro(tmp_path, capsys):
 @pytest.mark.parametrize("text", [
     "in 1000 €", "in 1.000 €", "in 1.000€", "in 1 000 EUR", "(1.000 €)", "Mio €", "Mio. Euro", "in T €", "in T EUR", "T€",
     "(T€)", "- in T€ -", "TEUR", "Teuro", "T-Euro", "in k€", "Tausend Euro", "in Tausend €", "in TSD €", "Tsd.Euro",
-    "Mrd. Euro", "in Millionen Euro", "in Milliarden €"])
+    "Mrd. Euro", "in Millionen Euro", "in Milliarden €", "Mill. €", "Mill. Euro", "MEUR", "M€", "T. €", "T.€", "T. Euro",
+    "T\u00ad€", "Tsd.-Euro", "in EUR 1.000", "in Euro (000)", "in 1'000 €", "in Tausenden", "TDE",
+    "in 1.000,00 €", "Teuros"])
 def test_einheit_wird_erkannt(text):
     for davor in ("", "Angaben ", "Ergebnisplan 2026 "):
         assert EINHEIT_RE.search(davor + text), davor + text
@@ -69,14 +71,18 @@ def test_einheit_wird_erkannt(text):
 
 @pytest.mark.parametrize("text", [
     "Angaben in Euro", "in €", "Ergebnis 2024 in EUR", "Amt 1000 Rat", "Produkt 100000 Kita €", "Betrag 11.000 €",
-    "Haushalt €", "Stadt € 2026", "Tausendfüßler", "Millionärsweg", "in 1.000.000", "Musik Euro"])
+    "Haushalt €", "Stadt € 2026", "Tausendfüßler", "Millionärsweg", "in 1.000.000", "Musik Euro",
+    "Team EUR", "Amt. €", "Mill Park 3", "in EUR 1.000.000", "Ansatz in EUR", "Produkt 000"])
 def test_einheit_euro_bleibt_erlaubt(text):
     assert not EINHEIT_RE.search(text) and not EINHEIT_FUSS_RE.search(text)
 
 
 def test_satz_unter_der_tabelle_ist_keine_einheit():
-    for satz in ("Der Neubau kostet 2 Mio. €", "Die Umlage steigt um 300 T€.", "Zuschuss von 1.000 €"):
+    for satz in ("Der Neubau kostet 2 Mio. €", "Die Umlage steigt um 300 T€.", "Zuschuss von 1.000 €", "Ansatz 2026: 300 TEUR",
+                 "Die Beträge steigen um 2 Mio. €", "Die Werte enthalten Rückstellungen von 3 Mio. €"):
         assert not EINHEIT_FUSS_RE.search(satz), satz
+    for satz in ("Beträge 2026 in TEUR", "Angaben 2026 TEUR", "Ansatz 2026 in Mio. €"):
+        assert EINHEIT_FUSS_RE.search(satz), satz
 
 
 def test_einheit_im_kopf_und_im_fuss_der_seite(tmp_path, capsys):
