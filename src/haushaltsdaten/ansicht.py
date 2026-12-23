@@ -27,7 +27,7 @@ from .modell import EBENEN, HaushaltsFehler
 from .zahlen import lies_betrag
 
 HOST = "127.0.0.1"
-STATISCH = {"app.js": "text/javascript", "stil.css": "text/css"}
+STATISCH = {"app.js": "text/javascript", "stil.css": "text/css", "icon.svg": "image/svg+xml"}
 CSV_NAME = "haushaltsdaten.csv"
 EXPORT_NAME = "haushaltsdaten_korrigiert.csv"
 KORREKTUR_NAME = "korrekturen.json"

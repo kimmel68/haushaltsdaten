@@ -7,6 +7,8 @@ den Zahlen ihrer Stadt arbeiten wollen, ohne sie abzutippen.
 Jeder Betrag trägt Bereich (Ebene, Nummer, Name), Zeile, Jahr, Datei und Seite. Was nicht sicher
 gelesen oder zugeordnet werden kann, wird gemeldet, nicht geraten.
 
+![Betrag anklicken, Fundstelle im PDF sehen](docs/bilder/ergebnis.png)
+
 ## Schnellstart
 
 Python 3.10 oder neuer, im Projektordner. Umgebung anlegen und aktivieren (Windows, PowerShell oder

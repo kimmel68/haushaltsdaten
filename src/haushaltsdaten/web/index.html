@@ -3,46 +3,109 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>Haushaltsdaten prüfen</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/stil.css">
 </head>
 <body>
+<svg class="vorrat" aria-hidden="true">
+  <symbol id="z-ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.4l2.8 2.8L16.2 9.6"/></symbol>
+  <symbol id="z-abweichung" viewBox="0 0 24 24"><path d="M12 3.5 21.5 20h-19zM12 10v4.5M12 17.2v.1"/></symbol>
+  <symbol id="z-ungeprueft" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="3.2 2.45"/><path d="M9.6 9.8a2.5 2.5 0 1 1 3.7 2.2c-.9.5-1.3 1-1.3 1.8M12 16.7v.1"/></symbol>
+  <symbol id="z-korrigiert" viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19z"/></symbol>
+  <symbol id="z-zurueck" viewBox="0 0 24 24"><path d="M10 6l-6 6 6 6M4 12h16"/></symbol>
+  <symbol id="z-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="z-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="z-auf" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></symbol>
+</svg>
 <header>
-  <h1 id="titel">Haushaltsdaten prüfen</h1>
-  <a href="/api/csv" download>CSV herunterladen (alles)</a>
-  <a id="csv-auswahl" href="/api/csv" download>CSV herunterladen (gefiltert)</a>
+  <svg class="app-icon" viewBox="0 0 64 64" aria-hidden="true">
+    <rect width="64" height="64" rx="14" fill="#33445C"/><rect x="10" y="11" width="44" height="42" rx="4" fill="#fff"/>
+    <path d="M27 26h27v13H27z" fill="#FFD84D"/><path d="M10 25h44M10 39h44M26 11v42" fill="none" stroke="#33445C" stroke-width="3"/>
+    <path d="M33 32.5h15" fill="none" stroke="#33445C" stroke-width="4"/>
+  </svg>
+  <div class="kopf-text">
+    <h1 id="titel">Haushaltsdaten prüfen</h1>
+    <p id="stand" class="leise"></p>
+  </div>
+  <details id="herunterladen" class="menue">
+    <summary class="knopf"><span>CSV herunterladen</span><svg class="zeichen"><use href="#z-auf"/></svg></summary>
+    <div>
+      <a id="csv-auswahl" href="/api/csv" download><b>Nur diese Auswahl</b><span id="csv-auswahl-text">Alle Bereiche</span></a>
+      <a href="/api/csv" download><b>Der ganze Plan</b><span>Alle Bereiche, alle Jahre</span></a>
+    </div>
+  </details>
 </header>
+<p id="stoerung" class="stoerung" role="alert" hidden></p>
+<div id="hinweise" role="status" hidden><svg class="zeichen ungeprueft" aria-hidden="true"><use href="#z-abweichung"/></svg><ul></ul></div>
 <details id="meldungen" hidden><summary></summary><ul></ul></details>
-<main>
+<main id="ansicht" data-schritt="bereiche">
   <nav aria-label="Bereiche">
     <label for="suche">Bereich suchen</label>
-    <input id="suche" type="search" autocomplete="off">
-    <label class="haken"><input id="nur-abweichung" type="checkbox"> nur Abweichungen</label>
-    <label class="haken"><input id="nur-ungeprueft" type="checkbox"> nur ungeprüft</label>
-    <ul id="bereiche"></ul>
+    <input id="suche" type="search" autocomplete="off" placeholder="Name oder Nummer">
+    <div class="haken-gruppe" role="group" aria-label="Filter">
+      <label class="haken"><input id="nur-abweichung" type="checkbox"> <span>nur Abweichungen</span></label>
+      <label class="haken"><input id="nur-ungeprueft" type="checkbox"> <span>nur ungeprüfte Beträge</span></label>
+    </div>
+    <p id="treffer" class="leise" role="status"></p>
+    <div id="bereiche"></div>
   </nav>
   <section id="mitte" aria-label="Beträge">
-    <h2 id="bereich-titel">Bitte links einen Bereich wählen</h2>
-    <p class="legende">! Abweichung &nbsp; ? ungeprüft &nbsp; * von Hand korrigiert. Vorzeichen wie in der CSV: Aufwand negativ.</p>
+    <button type="button" class="knopf still nur-schmal" data-zu="bereiche"><svg class="zeichen"><use href="#z-zurueck"/></svg>Alle Bereiche</button>
+    <h2 id="bereich-titel" tabindex="-1">Plan wird geladen …</h2>
+    <p id="bereich-text" class="leise"></p>
     <div id="tabelle"></div>
+    <ul class="legende leise" aria-label="Zeichen in der Tabelle">
+      <li><svg class="zeichen abweichung"><use href="#z-abweichung"/></svg>Abweichung, eine Summe stimmt nicht</li>
+      <li><svg class="zeichen ungeprueft"><use href="#z-ungeprueft"/></svg>ungeprüft, keine Summe deckt den Betrag ab</li>
+      <li><svg class="zeichen korrigiert"><use href="#z-korrigiert"/></svg>von Hand korrigiert</li>
+      <li>ohne Zeichen: Summe stimmt</li>
+      <li>Aufwand steht mit Minus, wie in der CSV</li>
+    </ul>
+  </section>
+  <section id="rechts" aria-label="Beleg im PDF">
+    <button type="button" class="knopf still nur-schmal" data-zu="tabelle"><svg class="zeichen"><use href="#z-zurueck"/></svg>Zur Tabelle</button>
+    <div id="anleitung">
+      <h2>So prüfst du einen Betrag</h2>
+      <ol>
+        <li>Links einen Bereich auswählen.</li>
+        <li>In der Tabelle einen Betrag anklicken.</li>
+        <li>Hier erscheint die Seite aus dem Haushaltsplan. Der Betrag ist gelb markiert.</li>
+      </ol>
+      <p class="leise">Mit der Tastatur: Pfeiltasten wechseln den Betrag, Enter zeigt den Beleg.</p>
+    </div>
     <div id="detail" hidden>
-      <h3 id="d-titel"></h3>
+      <h2 id="d-titel"></h2>
+      <p id="d-betrag"></p>
       <p id="d-text"></p>
       <ul id="d-abweichungen"></ul>
-      <form id="korrektur">
-        <label for="k-betrag">Richtiger Betrag</label>
-        <input id="k-betrag" required inputmode="decimal">
-        <label for="k-grund">Begründung (Pflicht)</label>
-        <textarea id="k-grund" rows="2" required></textarea>
-        <button type="submit">Korrektur speichern</button>
-        <span id="k-meldung" role="status"></span>
-      </form>
+      <details id="korrektur-kasten">
+        <summary>Betrag korrigieren</summary>
+        <form id="korrektur" novalidate>
+          <label for="k-betrag">Richtiger Betrag</label>
+          <input id="k-betrag" required inputmode="decimal" autocomplete="off">
+          <label for="k-grund">Begründung</label>
+          <textarea id="k-grund" rows="2" required aria-describedby="k-hinweis"></textarea>
+          <p id="k-hinweis" class="klein leise">Die Begründung ist Pflicht. Die eingelesene CSV bleibt unverändert, deine Korrektur kommt in eine eigene Datei.</p>
+          <button type="submit" class="knopf haupt">Korrektur speichern</button>
+        </form>
+      </details>
+      <p id="k-meldung" role="status"></p>
     </div>
-  </section>
-  <section id="rechts" aria-label="PDF-Seite">
-    <h2 id="seite-titel">PDF-Seite</h2>
-    <div id="blatt-rahmen" tabindex="0">
-      <div id="blatt" hidden><img id="bild" alt="Seite aus dem Haushaltsplan"><div id="marke" hidden></div></div>
+    <div id="beleg" hidden>
+      <div class="beleg-kopf">
+        <h2 id="seite-titel">PDF-Seite</h2>
+        <div id="zoom" role="group" aria-label="Seite vergrößern">
+          <button type="button" class="knopf quadrat" id="zoom-minus" aria-label="Verkleinern"><svg class="zeichen"><use href="#z-minus"/></svg></button>
+          <output id="zoom-wert">100 %</output>
+          <button type="button" class="knopf quadrat" id="zoom-plus" aria-label="Vergrößern"><svg class="zeichen"><use href="#z-plus"/></svg></button>
+        </div>
+      </div>
+      <div id="blatt-rahmen" tabindex="0" role="region" aria-label="Seite aus dem Haushaltsplan, mit Plus und Minus zoomen">
+        <p id="blatt-meldung" role="status"></p>
+        <div id="blatt" hidden><img id="bild" alt="Seite aus dem Haushaltsplan"><div id="marke" hidden></div></div>
+      </div>
     </div>
   </section>
 </main>
