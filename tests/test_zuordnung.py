@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from conftest import ROOT, TESTDATEN, pdf_seiten, profil
+from conftest import PROFILE, daten, pdf_seiten, profil
 from haushaltsdaten.cli import main
 from haushaltsdaten.pruefung import doppelte_schluessel, pruefe
 
@@ -159,12 +159,12 @@ def test_doppelter_schluessel_nennt_seiten():
 
 
 def test_k4_falsches_kopfmuster_meldet_zuordnung_fehlt(tmp_path, capsys):
-    p = yaml.safe_load((ROOT / "profile/dortmund_pdf.yaml").read_text(encoding="utf-8"))
+    p = yaml.safe_load((PROFILE / "dortmund_pdf.yaml").read_text(encoding="utf-8"))
     p["quelle"]["kopf"] = [{"muster": "^GibtEsNicht(?P<nr>\\d+)$", "ebene": "amt"}]
     (tmp_path / "falsch.yaml").write_text(yaml.safe_dump(p, allow_unicode=True), encoding="utf-8")
     (tmp_path / "nrw_ergebnisplan.yaml").write_text(
-        (ROOT / "profile/nrw_ergebnisplan.yaml").read_text(encoding="utf-8"), encoding="utf-8")
-    rc = main(["einlesen", str(TESTDATEN / DO), "--profil", str(tmp_path / "falsch.yaml"),
+        (PROFILE / "nrw_ergebnisplan.yaml").read_text(encoding="utf-8"), encoding="utf-8")
+    rc = main(["einlesen", str(daten(DO)), "--profil", str(tmp_path / "falsch.yaml"),
                "--seiten", "97-98", "--prozesse", "1", "--ausgabe", str(tmp_path / "out")])
     capsys.readouterr()
     assert rc == 1
@@ -181,9 +181,7 @@ def test_gleiches_psp_element_bei_produkt_und_bezirk_wird_getrennt_geprueft():
     from haushaltsdaten.pdf_leser import lies_pdf
     from haushaltsdaten.pruefung import pruefe
 
-    pfad = Path(__file__).resolve().parents[1] / "testdaten" / "aachen" / "haushaltsplan-2026.pdf"
-    if not pfad.exists():
-        pytest.skip("Testdaten fehlen")
+    pfad = daten("aachen/haushaltsplan-2026.pdf")
     profil = lade_profil("aachen_pdf")
     produkt, f1, _ = lies_pdf(pfad, profil, (1508, 1508))
     bezirk, f2, _ = lies_pdf(pfad, profil, (2760, 2760))

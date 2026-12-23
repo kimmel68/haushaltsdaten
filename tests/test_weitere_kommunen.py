@@ -16,12 +16,13 @@ def test_k5_duisburg_ohne_abweichung(seite):
     assert statistik["regeln_geprueft"] > 0
 
 
-def test_k5_koeln_seite_45_ohne_abweichung():
+def test_k5_koeln_seite_45_nur_der_widerspruch_in_zeile_33():
     zeilen, fehler, _i = pdf_seiten("koeln_pdf", "koeln/vn_verwaltung_1_hpl_2025_2026.pdf", 45, 45)
     assert fehler == []
     zeilen, abweichungen, statistik = pruefe(zeilen, profil("koeln_pdf"))
-    assert abweichungen == []
-    assert statistik["regeln_geprueft"] > 0
+    # Steht so im Plan der Stadt: 2023 ist der Verrechnungssaldo um 3.000.001 Euro höher als seine Teile.
+    assert [(a.zeile, a.haushaltsjahr, a.erwartet, a.gedruckt) for a in abweichungen] == [
+        ("33", 2023, "12940311", "15940312")]
 
 
 def test_k6_aachen_seiten_1513_1514_summen_gehen_auf():

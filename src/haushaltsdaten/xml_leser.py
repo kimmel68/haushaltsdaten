@@ -37,6 +37,20 @@ def lies_xml(pfad: Path, profil: dict) -> tuple:
     except etree.XMLSyntaxError as exc:
         raise HaushaltsFehler(f"{name}: XML ist nicht lesbar: {exc}") from exc
 
+    hinweise = []
+    waehrung = (root.findtext(q["waehrung_pfad"]) or "").strip() if q.get("waehrung_pfad") else ""
+    if waehrung and waehrung.upper() not in ("EUR", "EURO", "€"):
+        raise HaushaltsFehler(f"{name}: Die Datei nennt die Einheit {waehrung!r}, das Profil rechnet in Euro.")
+    if q.get("jahre_felder"):
+        erwartet = [sp["jahr"] for sp in profil["spalten"]]
+        gefunden = [(root.findtext(f"{q['jahre_pfad']}/{feld}") or "").strip() for feld in q["jahre_felder"]]
+        if gefunden != [str(j) for j in erwartet]:
+            raise HaushaltsFehler(
+                f"{name}: Die Jahre in der Datei ({', '.join(g or 'fehlt' for g in gefunden)}) passen nicht "
+                f"zum Profil ({', '.join(map(str, erwartet))}); 'spalten' und 'planjahr' im Profil anpassen.")
+    else:
+        hinweise.append("Die Jahre wurden nicht gegen die Datei geprüft (Profil ohne quelle.jahre_felder).")
+
     module = root.findall(q["modul"])
     if not module:
         raise HaushaltsFehler(f"{name}: Keine Module unter dem Pfad {q['modul']!r} gefunden (Profil prüfen).")
@@ -48,7 +62,6 @@ def lies_xml(pfad: Path, profil: dict) -> tuple:
     praefixe = tuple(q.get("unterzeilen_praefixe", []))
     zeilen = []
     fehler = []
-    hinweise = []
     for nr_modul, modul in enumerate(module, start=1):
         ueberschriften = modul.findall(q["kopf"])
         if not ueberschriften:

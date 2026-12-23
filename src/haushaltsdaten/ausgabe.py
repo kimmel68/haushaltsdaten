@@ -3,6 +3,7 @@
 import csv
 import io
 import json
+import re
 from decimal import Decimal
 from importlib import resources
 from pathlib import Path
@@ -29,7 +30,20 @@ def pruefe_schema(zeilen: list) -> None:
             raise jsonschema.ValidationError(f"Zeile {nr}: {fehler[0].message}")
 
 
-def csv_text(zeilen: list, dezimal: str = "punkt", zusatz: tuple = ()) -> str:
+# Beginnt ein Textfeld so, rechnet ein Tabellenprogramm es als Formel aus. Ein ' davor verhindert das;
+# beim Lesen wird genau dieses eine Zeichen wieder entfernt.
+_FORMEL_RE = re.compile(r"^'*[=+\-@\t\r]")
+
+
+def _entschaerft(wert):
+    return "'" + wert if isinstance(wert, str) and _FORMEL_RE.match(wert) else wert
+
+
+def _urspruenglich(wert: str) -> str:
+    return wert[1:] if wert.startswith("'") and _FORMEL_RE.match(wert) else wert
+
+
+def csv_text(zeilen: list, dezimal: str = "komma", zusatz: tuple = ()) -> str:
     """Semikolon-CSV als Text. ``zusatz`` nennt weitere Betragsspalten (leer erlaubt)."""
     felder = (*FELDER, *zusatz)
     f = io.StringIO()
@@ -44,12 +58,14 @@ def csv_text(zeilen: list, dezimal: str = "punkt", zusatz: tuple = ()) -> str:
                 wert = formatiere_betrag(Decimal(wert), dezimal)
             elif wert is None:
                 wert = ""
+            else:
+                wert = _entschaerft(wert)
             zeile.append(wert)
         w.writerow(zeile)
     return f.getvalue()
 
 
-def schreibe_csv(zeilen: list, pfad: Path, dezimal: str = "punkt", zusatz: tuple = ()) -> None:
+def schreibe_csv(zeilen: list, pfad: Path, dezimal: str = "komma", zusatz: tuple = ()) -> None:
     """Schreibt Semikolon-CSV in UTF-8 mit BOM."""
     pfad = Path(pfad)
     pfad.parent.mkdir(parents=True, exist_ok=True)
@@ -65,7 +81,9 @@ def lies_csv(pfad: Path) -> list:
             raise ValueError(f"Spaltenkopf passt nicht zum Ausgabeformat: {pfad}")
         zeilen = []
         for row in reader:
-            d = dict(row)
+            d = {name: _urspruenglich(wert or "") for name, wert in row.items() if name not in ("betrag", "betrag_gedruckt")}
+            d.update(betrag=row["betrag"], betrag_gedruckt=row["betrag_gedruckt"])
+            d = {name: d[name] for name in FELDER}
             d["haushaltsjahr"] = int(d["haushaltsjahr"])
             d["planjahr"] = int(d["planjahr"])
             d["quelle_seite"] = int(d["quelle_seite"]) if d["quelle_seite"] != "" else None

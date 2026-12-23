@@ -2,14 +2,14 @@
 import copy
 from decimal import Decimal
 
-from conftest import TESTDATEN, pdf_seiten, profil
+from conftest import daten, pdf_seiten, profil
 from haushaltsdaten.ausgabe import lies_csv, pruefe_schema, schreibe_csv
 from haushaltsdaten.csv_leser import lies_csv as lies_quelle_csv
 from haushaltsdaten.pruefung import pruefe
 
 
 def _dortmund_csv():
-    zeilen, fehler = lies_quelle_csv(TESTDATEN / "dortmund/haushaltsplan-gesamtergebnisplan-2025-2026.csv",
+    zeilen, fehler = lies_quelle_csv(daten("dortmund/haushaltsplan-gesamtergebnisplan-2025-2026.csv"),
                                      profil("dortmund_csv"))
     assert fehler == []
     return zeilen

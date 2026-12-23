@@ -57,6 +57,10 @@ quelle:
   typ: xml
   kodierung: utf-8
   modul: module/modul
+  # Die Datei nennt ihre Jahre selbst; sie müssen zu 'spalten' passen (Reihenfolge wie 'felder').
+  jahre_pfad: meta/geschaeftsjahre
+  jahre_felder: [vorvorjahr, vorjahr, aktuell, folgejahr1, folgejahr2, folgejahr3]
+  waehrung_pfad: meta/waehrung
   kopf: ueberschriften/uberschrift
   kopf_nr: nr
   kopf_name: bezeichnung

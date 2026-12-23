@@ -11,7 +11,7 @@ import yaml
 
 from .modell import HaushaltsFehler
 
-PAKET_PROFILE = Path(__file__).resolve().parents[2] / "profile"
+PAKET_PROFILE = Path(__file__).resolve().parent / "profile"
 SUMMAND_RE = re.compile(r"^(\d{1,2})(?:\.\.(\d{1,2}))?$")
 
 
@@ -25,7 +25,7 @@ def _schema() -> dict:
 
 
 def finde_profil(name_oder_pfad: str) -> Path:
-    """Findet ein Profil über Pfad oder Name (``profile/NAME.yaml`` im Projektordner)."""
+    """Findet ein Profil über Pfad oder Name (``profile/NAME.yaml`` im Arbeitsordner, sonst im Paket)."""
     direkt = Path(name_oder_pfad)
     if direkt.suffix in (".yaml", ".yml") or direkt.exists():
         if direkt.is_file():
@@ -82,6 +82,8 @@ def lade_profil(name_oder_pfad: str) -> dict:
     seen = {pfad}
     if "erbt" in profil:
         basis_pfad = (pfad.parent / profil["erbt"]).resolve()
+        if not basis_pfad.is_file() and Path(profil["erbt"]).name == profil["erbt"]:
+            basis_pfad = PAKET_PROFILE / profil["erbt"]  # eigenes Profil, Basis aus dem Paket
         if not basis_pfad.is_file():
             raise ProfilFehler(f"{pfad.name}: Basisprofil {profil['erbt']!r} fehlt")
         seen.add(basis_pfad)

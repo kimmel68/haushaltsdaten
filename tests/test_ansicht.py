@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from conftest import TESTDATEN
+from conftest import daten
 from haushaltsdaten.ausgabe import lies_csv
 from haushaltsdaten.cli import main
 
@@ -15,7 +15,7 @@ ORIGIN = {"Origin": BASIS}
 @pytest.fixture(scope="module")
 def ordner(tmp_path_factory):
     ziel = tmp_path_factory.mktemp("ansicht")
-    rc = main(["einlesen", str(TESTDATEN / "dortmund/haushaltsplan-2025_2026.pdf"), "--profil", "dortmund_pdf",
+    rc = main(["einlesen", str(daten("dortmund/haushaltsplan-2025_2026.pdf")), "--profil", "dortmund_pdf",
                "--seiten", "97-98", "--prozesse", "1", "--ausgabe", str(ziel)])
     assert rc == 0
     return ziel
@@ -25,7 +25,10 @@ def ordner(tmp_path_factory):
 def client(ordner):
     from haushaltsdaten.ansicht import erstelle_app
     (ordner / "korrekturen.json").unlink(missing_ok=True)
-    return fastapi_testclient.TestClient(erstelle_app(ordner, port=8765), base_url=BASIS)
+    # Testdaten und Zwischenordner können auf verschiedenen Laufwerken liegen, dann merkt sich die
+    # Ausgabe nur den Dateinamen: PDF ausdrücklich nennen.
+    pdf = daten("dortmund/haushaltsplan-2025_2026.pdf")
+    return fastapi_testclient.TestClient(erstelle_app(ordner, pdf, port=8765), base_url=BASIS)
 
 
 def _erste_zelle(client):
@@ -55,11 +58,11 @@ def test_oberflaeche_ohne_cdn(client):
 def test_korrektur_braucht_begruendung_und_csv_bleibt(client, ordner):
     vorher = (ordner / "haushaltsdaten.csv").read_bytes()
     zelle = _erste_zelle(client)
-    daten = {"id": zelle["id"], "betrag": "1.234,50", "begruendung": "  "}
-    assert client.post("/api/korrektur", json=daten, headers=ORIGIN).status_code == 422
+    eingabe = {"id": zelle["id"], "betrag": "1.234,50", "begruendung": "  "}
+    assert client.post("/api/korrektur", json=eingabe, headers=ORIGIN).status_code == 422
     assert not (ordner / "korrekturen.json").exists()
-    daten["begruendung"] = "Druckfehler laut Kämmerei"
-    assert client.post("/api/korrektur", json=daten, headers=ORIGIN).status_code == 200
+    eingabe["begruendung"] = "Druckfehler laut Kämmerei"
+    assert client.post("/api/korrektur", json=eingabe, headers=ORIGIN).status_code == 200
     assert (ordner / "haushaltsdaten.csv").read_bytes() == vorher
     text = (ordner / "haushaltsdaten_korrigiert.csv").read_text(encoding="utf-8-sig").splitlines()
     assert text[0].endswith(";korrigiert")
@@ -71,9 +74,9 @@ def test_korrektur_braucht_begruendung_und_csv_bleibt(client, ordner):
 
 
 def test_fremder_origin_und_host_abgelehnt(client, ordner):
-    daten = {"id": 0, "betrag": "1", "begruendung": "x"}
+    eingabe = {"id": 0, "betrag": "1", "begruendung": "x"}
     for kopf in ({"Origin": "http://boese.example"}, {}, {"Origin": BASIS, "Host": "boese.example"}):
-        assert client.post("/api/korrektur", json=daten, headers=kopf).status_code == 403
+        assert client.post("/api/korrektur", json=eingabe, headers=kopf).status_code == 403
     assert client.get("/api/bereiche", headers={"Host": "boese.example"}).status_code == 403
     assert not (ordner / "korrekturen.json").exists()
 

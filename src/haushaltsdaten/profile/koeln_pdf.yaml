@@ -20,10 +20,10 @@ spalten:
 zeilen:
   "27": {name: "Globaler Minderaufwand", konto_art: aufwand, kategorie: aufwand}
   "28": {name: "Jahresergebnis nach Abzug globaler Minderaufwand", konto_art: summe, kategorie: ergebnis}
-  "29": {name: "Verrechnete Erträge bei Vermögensgegenständen", konto_art: summe, kategorie: ergebnis}
-  "30": {name: "Verrechnete Erträge bei Finanzanlagen", konto_art: summe, kategorie: ergebnis}
-  "31": {name: "Verrechnete Aufwendungen bei Vermögensgegenständen", konto_art: summe, kategorie: ergebnis}
-  "32": {name: "Verrechnete Aufwendungen bei Finanzanlagen", konto_art: summe, kategorie: ergebnis}
+  "29": {name: "Verrechnete Erträge bei Vermögensgegenständen", konto_art: ertrag, kategorie: ertrag}
+  "30": {name: "Verrechnete Erträge bei Finanzanlagen", konto_art: ertrag, kategorie: ertrag}
+  "31": {name: "Verrechnete Aufwendungen bei Vermögensgegenständen", konto_art: aufwand, kategorie: aufwand}
+  "32": {name: "Verrechnete Aufwendungen bei Finanzanlagen", konto_art: aufwand, kategorie: aufwand}
   "33": {name: "Verrechnungssaldo", konto_art: summe, kategorie: ergebnis}
 summenregeln:
   - {ziel: "10", summanden: ["1..9"]}
@@ -34,6 +34,7 @@ summenregeln:
   - {ziel: "25", summanden: ["23", "24"]}
   - {ziel: "26", summanden: ["22", "25"]}
   - {ziel: "28", summanden: ["26", "27"]}
+  - {ziel: "33", summanden: ["29..32"]}
 quelle:
   typ: pdf
   # Nur die gültige Fassung "inkl. VN" (S. 45). Der Plan "vor VN" (S. 11) wird nicht gelesen.

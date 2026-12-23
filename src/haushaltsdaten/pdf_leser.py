@@ -17,6 +17,7 @@ from typing import Optional
 
 import pdfplumber
 import pypdfium2
+import pypdfium2.raw as pdfium_c
 
 from .aufbau import baue_zeile, lesefehler
 from .modell import Abweichung
@@ -363,6 +364,38 @@ def _trage_psp_namen_ein(zeilen: list, bericht: list) -> None:
 CARRY = "\x00vorherige-seite"  # Block wird nach dem Zusammenführen der Seiten aufgelöst
 
 
+JAHR_RE = re.compile(r"(19|20)\d\d")
+# Beträge in Tausend oder Millionen: Die Profile rechnen in Euro.
+EINHEIT_RE = re.compile(r"(?<![A-Za-zÄÖÜäöüß])(TEUR|T€|[Tt]sd\.?|[Ii]n [Tt]ausend|[Ii]n 1\.000 |[Mm]io\.|[Mm]illionen)(?![a-zäöüß])")
+
+
+def _jahreszeile(zeile: list, mindestens: int) -> Optional[list]:
+    """Die Jahre einer Zeile im Tabellenkopf; None, wenn dort auch andere Zahlen stehen."""
+    jahre = []
+    for wort in _zeilentext(zeile).split():
+        if JAHR_RE.fullmatch(wort):
+            jahre.append(int(wort))
+        elif any(c.isdigit() for c in wort):
+            return None
+    return jahre if len(jahre) >= mindestens else None
+
+
+def _ohne_betraege(zeile: list, label_re: re.Pattern, zeilen_profil: dict, kostenart: bool) -> Optional[str]:
+    """Nummer einer Zeile, die wie eine Datenzeile beginnt, aber keinen lesbaren Betrag hat."""
+    text = _zeilentext(zeile)
+    m = label_re.match(text + " ")
+    if not m:
+        return None
+    rest = re.sub(r"^\s*(\+/-|[-+=])\s*", "", text[m.end():].strip())
+    if kostenart:
+        return m.group("code") if any(c.isalpha() for c in rest) else None
+    code = str(int(m.group("code")))
+    if code not in zeilen_profil:
+        return None
+    anfang = _vergleichsform(zeilen_profil[code]["name"])[:8]
+    return code if _vergleichsform(rest).startswith(anfang) else None
+
+
 def lies_seite(seite, profil: dict, seitenzahl: int, datei: str, abschnitt: int = -1) -> tuple:
     """Liest eine Seite. Gibt (zeilen, lesefehler, seitenbericht) zurück.
 
@@ -411,8 +444,32 @@ def lies_seite(seite, profil: dict, seitenzahl: int, datei: str, abschnitt: int 
             daten.append((zeile, m, "daten"))
             if erste is None:
                 erste = idx
+    mindestens = max(1, min(3, len(spalten)))
+    benutzt = {datenindizes[id(d[0])] for d in daten}
+    jahreszeilen = [(i, j) for i, z in enumerate(zeilen)
+                    if i not in benutzt and (j := _jahreszeile(z, mindestens)) is not None]
+    unlesbar = []  # (Zeilenindex, Nummer): Datenzeilen ohne einen einzigen lesbaren Betrag
+    if jahreszeilen:
+        kostenart = zeilentyp == "kostenart"
+        gelesen = {str(int(m.group("code"))) for _z, m, art in daten if art == "daten" and not kostenart}
+        bekannt = dict(profil["zeilen"])
+        for i, variante in enumerate(profil.get("tabellen", [])):
+            if any(re.search(variante["muster"], _zeilentext(z).strip()) for z in zeilen[:jahreszeilen[0][0] + 1]):
+                bekannt.update(variante.get("zeilen", {}))
+                break
+        for idx in range(jahreszeilen[0][0] + 1, len(zeilen)):
+            if idx in benutzt or (ausschluss_re is not None and ausschluss_re.search(_zeilentext(zeilen[idx]))):
+                continue
+            code = _ohne_betraege(zeilen[idx], label_re, bekannt, kostenart)
+            if code is not None and code not in gelesen:
+                unlesbar.append((idx, code))
+    ohne_wert = [
+        lesefehler(datei, seitenzahl, f"Zeile {code}", None,
+                   "Zeile ohne lesbare Beträge, bitte auf der Seite ansehen: " + _zeilentext(zeilen[idx]).strip())
+        for idx, code in unlesbar
+    ]
     if not any(art == "daten" or art == "summe" for _z, _m, art in daten):
-        return [], [], {"seite": seitenzahl, "datenzeilen": 0}
+        return [], ohne_wert, {"seite": seitenzahl, "datenzeilen": 0}
 
     produkt = _kopf(zeilen[:erste], profil)
     if not produkt.pop("gefunden"):
@@ -420,6 +477,23 @@ def lies_seite(seite, profil: dict, seitenzahl: int, datei: str, abschnitt: int 
         meldung = f"Keine Kopfregel passt, Zeilen dieser Seite nicht übernommen. Kopf: {kopftext}"
         fehlt = Abweichung("zuordnung_fehlt", datei, seitenzahl, "Seite", None, "", None, None, meldung)
         return [], [fehlt], {"seite": seitenzahl, "datenzeilen": 0}
+    erwartet = [sp["jahr"] for sp in spalten]
+    widerspruch = None
+    einheit = next((m.group(1) for z in zeilen[:erste] if (m := EINHEIT_RE.search(_zeilentext(z)))), None)
+    falsch = next((j for _i, j in jahreszeilen if j != erwartet), None)
+    if einheit:
+        widerspruch = (f"Der Seitenkopf nennt „{einheit.strip()}“, das Profil rechnet in Euro: Seite nicht "
+                       "übernommen, die Einheit im Plan prüfen")
+    elif falsch:
+        widerspruch = (f"Die Jahre im Tabellenkopf ({', '.join(map(str, falsch))}) passen nicht zum Profil "
+                       f"({', '.join(map(str, erwartet))}): Seite nicht übernommen, 'spalten' und 'planjahr' "
+                       "im Profil anpassen")
+    elif not jahreszeilen:
+        widerspruch = ("Keine Jahreszeile im Tabellenkopf gefunden, die Jahre sind nicht prüfbar: Seite "
+                       "nicht übernommen, bitte die Seite ansehen")
+    if widerspruch:
+        fehlt = Abweichung("zuordnung_fehlt", datei, seitenzahl, "Seite", None, "", None, None, widerspruch)
+        return [], [fehlt], {"seite": seitenzahl, "datenzeilen": 0, "kopf_widerspruch": widerspruch}
     nummer = -1
     for i, variante in enumerate(profil.get("tabellen", [])):
         if any(re.search(variante["muster"], _zeilentext(z).strip()) for z in zeilen[:erste]):
@@ -446,7 +520,13 @@ def lies_seite(seite, profil: dict, seitenzahl: int, datei: str, abschnitt: int 
         meldung = f"{len(kanten)} Zahlenspalten auf der Seite gefunden, das Profil erwartet {len(spalten)}"
         return [], [lesefehler(datei, seitenzahl, "Seite", None, meldung)], {"seite": seitenzahl, "datenzeilen": 0}
 
-    ausgabe, fehler = [], []
+    ausgabe, fehler = [], list(ohne_wert)
+    luecken = []
+    if zeilentyp == "zeilennummer":
+        nummern = {int(m.group("code")) for _z, m, art in daten if art == "daten"}
+        nummern |= {int(code) for _i, code in unlesbar}
+        if nummern:
+            luecken = sorted(set(range(min(nummern), max(nummern) + 1)) - nummern)
     zaehler = 0
     psp = None
     psp_namen = {}
@@ -463,6 +543,11 @@ def lies_seite(seite, profil: dict, seitenzahl: int, datei: str, abschnitt: int 
             psp = m.group("psp")
             name = _psp_name(zeilen, datenindizes[id(zeile)], m, belegt)
             psp_namen[psp] = psp_namen.get(psp) or name
+            continue
+        if art == "summe" and any(c.isalpha() for c in _zeilentext(zeile)[m.end():]):
+            # Text statt Betrag: nicht als leere Summenzeile (= 0) lesen.
+            fehler.append(lesefehler(datei, seitenzahl, f"Zeile {m.group('label')}", None,
+                                     "Summenzeile nicht lesbar: " + _zeilentext(zeile)))
             continue
         if art == "summe":
             code = summen_namen[m.group("label")]
@@ -567,19 +652,51 @@ def lies_seite(seite, profil: dict, seitenzahl: int, datei: str, abschnitt: int 
             zaehler += 1
         except ValueError as exc:
             fehler.append(lesefehler(datei, seitenzahl, stelle, None, str(exc)))
-    return ausgabe, fehler, {"seite": seitenzahl, "datenzeilen": zaehler, "psp_ende": psp, "psp_namen": psp_namen}
+    return ausgabe, fehler, {"seite": seitenzahl, "datenzeilen": zaehler, "psp_ende": psp, "psp_namen": psp_namen,
+                             "luecken": luecken}
+
+
+def _nur_bild(page, text: str) -> bool:
+    """Seite, deren Inhalt das Programm nicht lesen kann: gescannt oder nur gezeichnet.
+
+    Leere Seiten zählen nicht. Steht nur wenig Text darauf (z. B. eine Seitenzahl), zählt die Seite,
+    wenn ein Bild mindestens die halbe Fläche bedeckt.
+    """
+    wenig = len(text.strip())
+    if wenig >= 40:
+        return False
+    if wenig == 0:
+        return any(o.type != pdfium_c.FPDF_PAGEOBJ_TEXT for o in page.get_objects())
+    breite, hoehe = page.get_size()
+    for bild in page.get_objects(filter=(pdfium_c.FPDF_PAGEOBJ_IMAGE,)):
+        links, unten, rechts, oben = bild.get_bounds() if hasattr(bild, "get_bounds") else bild.get_pos()
+        if (rechts - links) * (oben - unten) >= 0.5 * breite * hoehe:
+            return True
+    return False
+
+
+def seiten_text(nummern: list, hoechstens: int = 20) -> str:
+    """Seitenzahlen für eine Meldung, Folgen zusammengefasst: 3, 7-9."""
+    folgen = []
+    for n in sorted(nummern):
+        if folgen and n == folgen[-1][1] + 1:
+            folgen[-1][1] = n
+        else:
+            folgen.append([n, n])
+    teile = [str(a) if a == b else f"{a}-{b}" for a, b in folgen]
+    return ", ".join(teile[:hoechstens]) + (" und weitere" if len(teile) > hoechstens else "")
 
 
 def _vorfilter(pfad: str, muster: list, seiten: Optional[tuple], abschnitte: list = ()) -> tuple:
     """Schnelle Vorauswahl mit pypdfium2.
 
-    Gibt (Treffer, Zuordnung Seite -> Abschnitt) zurück. Treffer sind die Seitennummern
+    Gibt (Treffer, Zuordnung Seite -> Abschnitt, Seiten ohne Textebene) zurück. Treffer sind die Seitennummern
     (1-basiert), deren Text ein Suchmuster enthält. Ein Abschnitt beginnt auf der Seite, die sein
     Muster trifft, und gilt bis zum nächsten; dafür wird immer ab Seite 1 gelesen.
     """
     regeln = [re.compile(m) for m in muster]
     starts = [re.compile(a["muster"]) for a in abschnitte]
-    treffer, abschnitt_je_seite = [], {}
+    treffer, abschnitt_je_seite, ohne_text = [], {}, []
     doc = pypdfium2.PdfDocument(pfad)
     try:
         gesamt = len(doc)
@@ -590,6 +707,8 @@ def _vorfilter(pfad: str, muster: list, seiten: Optional[tuple], abschnitte: lis
             tp = page.get_textpage()
             text = tp.get_text_range()
             tp.close()
+            if nr >= von and _nur_bild(page, text):
+                ohne_text.append(nr)
             page.close()
             aktuell = next((i for i, r in enumerate(starts) if r.search(text)), aktuell)
             if nr >= von and any(r.search(text) for r in regeln):
@@ -597,7 +716,7 @@ def _vorfilter(pfad: str, muster: list, seiten: Optional[tuple], abschnitte: lis
                 abschnitt_je_seite[nr] = aktuell
     finally:
         doc.close()
-    return treffer, abschnitt_je_seite
+    return treffer, abschnitt_je_seite, ohne_text
 
 
 def _arbeite_stapel(args) -> tuple:
@@ -688,8 +807,13 @@ def lies_pdf(pfad: Path, profil: dict, seiten: Optional[tuple] = None, prozesse:
     """Liest alle Seiten, die ein Suchmuster treffen. Gibt (zeilen, lesefehler, info) zurück."""
     q = profil["quelle"]
     pfad = str(pfad)
-    treffer, abschnitte = _vorfilter(pfad, q["muster"], seiten, q.get("abschnitte", []))
-    info = {"seiten_gefunden": bool(treffer), "bericht_seiten": []}
+    treffer, abschnitte, ohne_text = _vorfilter(pfad, q["muster"], seiten, q.get("abschnitte", []))
+    info = {"seiten_gefunden": bool(treffer), "bericht_seiten": [], "hinweise": [], "ohne_text": ohne_text,
+            "kopf_widersprueche": []}
+    if ohne_text:
+        info["hinweise"].append(
+            f"{len(ohne_text)} Seite(n) ohne lesbaren Text (gescannt?), dort wurde nichts gelesen: "
+            f"Seite {seiten_text(ohne_text)}. Bitte im PDF ansehen.")
     if not treffer:
         return [], [], info
 
@@ -711,9 +835,15 @@ def lies_pdf(pfad: Path, profil: dict, seiten: Optional[tuple] = None, prozesse:
         bericht.extend(b)
     fehler.extend(_loese_psp_auf(zeilen, bericht))
     _trage_psp_namen_ein(zeilen, bericht)
-    info["hinweise"] = []
+    info["kopf_widersprueche"] = [b.pop("kopf_widerspruch") for b in sorted(bericht, key=lambda b: b["seite"])
+                                  if "kopf_widerspruch" in b]
+    mit_luecke = [b["seite"] for b in bericht if b.pop("luecken", None)]
+    if mit_luecke:
+        info["hinweise"].append(
+            f"Auf {len(mit_luecke)} Seite(n) fehlen Nummern in der Zeilenfolge (im Plan weggelassen oder "
+            f"nicht erkannt): Seite {seiten_text(mit_luecke)}.")
     if q.get("zeilentyp", "zeilennummer") == "zeilennummer":
-        info["hinweise"] = _entferne_wiederholte_seiten(zeilen)
+        info["hinweise"] += _entferne_wiederholte_seiten(zeilen)
         _verbinde_folgeseiten(zeilen)
     zeilen.sort(key=lambda z: (z.quelle_seite or 0, z.haushaltsjahr, z.code))
     info["bericht_seiten"] = sorted(bericht, key=lambda b: b["seite"])

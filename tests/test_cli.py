@@ -4,12 +4,12 @@ import shutil
 
 import pytest
 
-from conftest import TESTDATEN
+from conftest import TESTDATEN, daten
 from haushaltsdaten.cli import main
 
 
 def test_einlesen_csv_ok_exit_0(tmp_path, capsys):
-    rc = main(["einlesen", str(TESTDATEN / "dortmund/haushaltsplan-gesamtergebnisplan-2025-2026.csv"),
+    rc = main(["einlesen", str(daten("dortmund/haushaltsplan-gesamtergebnisplan-2025-2026.csv")),
                "--profil", "dortmund_csv", "--ausgabe", str(tmp_path)])
     capsys.readouterr()
     assert rc == 0
@@ -20,7 +20,7 @@ def test_einlesen_csv_ok_exit_0(tmp_path, capsys):
 
 def test_k7_cli_manipulierte_csv_exit_1(tmp_path, capsys):
     kopie = tmp_path / "gesamt.csv"
-    text = (TESTDATEN / "dortmund/haushaltsplan-gesamtergebnisplan-2025-2026.csv").read_text(encoding="utf-8-sig")
+    text = daten("dortmund/haushaltsplan-gesamtergebnisplan-2025-2026.csv").read_text(encoding="utf-8-sig")
     zeilen = text.split("\n")
     teile = zeilen[1].split(";")
     assert teile[1] == "1"
@@ -62,7 +62,7 @@ def test_profile_liste(capsys):
 
 
 def test_vergleiche_gleich(tmp_path, capsys):
-    rc = main(["einlesen", str(TESTDATEN / "dortmund/haushaltsplan-gesamtergebnisplan-2025-2026.csv"),
+    rc = main(["einlesen", str(daten("dortmund/haushaltsplan-gesamtergebnisplan-2025-2026.csv")),
                "--profil", "dortmund_csv", "--ausgabe", str(tmp_path)])
     capsys.readouterr()
     assert rc == 0

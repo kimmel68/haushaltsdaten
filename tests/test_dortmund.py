@@ -1,16 +1,16 @@
 """K4 und K5 (Dortmund): PDF Seite 10 gegen CSV, Summenregeln auf S. 10 und 97."""
 from decimal import Decimal
 
-from conftest import TESTDATEN, pdf_seiten, profil
+from conftest import daten, pdf_seiten, profil
 from haushaltsdaten.csv_leser import lies_csv
 from haushaltsdaten.pruefung import pruefe
 
 DATEI_PDF = "dortmund/haushaltsplan-2025_2026.pdf"
-DATEI_CSV = TESTDATEN / "dortmund/haushaltsplan-gesamtergebnisplan-2025-2026.csv"
+DATEI_CSV = "dortmund/haushaltsplan-gesamtergebnisplan-2025-2026.csv"
 
 
 def _csv():
-    zeilen, fehler = lies_csv(DATEI_CSV, profil("dortmund_csv"))
+    zeilen, fehler = lies_csv(daten(DATEI_CSV), profil("dortmund_csv"))
     assert fehler == []
     return zeilen
 

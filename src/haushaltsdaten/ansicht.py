@@ -7,6 +7,7 @@ Ausgabeordner (und gelesen die eine PDF-Datei); aus der Adresse entsteht nie ein
 import io
 import json
 import os
+import socket
 import threading
 from datetime import datetime
 from decimal import Decimal
@@ -115,7 +116,7 @@ class Daten:
             return None
         gemerkt = Path(fund["pdf"])
         # Nur die Datei, aus der gelesen wurde: am alten Ort oder neben der CSV.
-        for kandidat in (self.ordner / gemerkt.name, gemerkt):
+        for kandidat in (self.ordner / gemerkt.name, self.ordner / gemerkt):
             if kandidat.suffix.lower() == ".pdf" and kandidat.is_file():
                 return kandidat.resolve()
         return None
@@ -253,6 +254,7 @@ def _paketdatei(name: str) -> bytes:
 def erstelle_app(ordner: Path, pdf: Optional[Path] = None, port: int = 8765) -> FastAPI:
     daten = Daten(ordner, pdf)
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.ohne_pdf = daten.pdf is None and bool(daten.stellen)
     erlaubte_hosts = {f"{HOST}:{port}", f"localhost:{port}"}
 
     @app.middleware("http")
@@ -338,10 +340,28 @@ def erstelle_app(ordner: Path, pdf: Optional[Path] = None, port: int = 8765) -> 
     return app
 
 
+def pruefe_port(port: int) -> None:
+    """Bricht vor dem Start ab, wenn auf dem Port schon ein Programm hört."""
+    if not 1 <= port <= 65535:
+        raise HaushaltsFehler(f"--port muss zwischen 1 und 65535 liegen, nicht {port}")
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        if os.name != "nt":  # unter Linux/macOS sonst Fehlalarm kurz nach dem Beenden
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            s.bind((HOST, port))
+        except OSError as exc:
+            raise HaushaltsFehler(
+                f"Port {port} ist belegt (läuft die Ansicht schon?). Mit --port {port + 1 if port < 65535 else 8765} "
+                "eine andere Nummer wählen.") from exc
+
+
 def starte(ordner: Path, pdf: Optional[Path], port: int) -> int:
+    pruefe_port(port)
+    app = erstelle_app(ordner, pdf, port)
     import uvicorn
 
-    app = erstelle_app(ordner, pdf, port)
+    if app.state.ohne_pdf:
+        print("Hinweis: Die PDF wurde nicht gefunden, die Seiten bleiben leer. Mit --pdf DATEI angeben.", flush=True)
     print(f"Prüfansicht: http://{HOST}:{port}/  (Beenden mit Strg+C)", flush=True)
     uvicorn.run(app, host=HOST, port=port, log_level="warning")
     return 0

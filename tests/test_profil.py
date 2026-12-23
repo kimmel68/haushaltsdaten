@@ -2,7 +2,7 @@
 import shutil
 from pathlib import Path
 
-from conftest import TESTDATEN, profil
+from conftest import PROFILE, daten, profil
 from haushaltsdaten.xml_leser import lies_xml
 from haushaltsdaten.profil import lade_profil, liste_profile
 
@@ -21,16 +21,16 @@ def test_kein_stadtname_im_python_code():
 
 
 def test_erfundene_stadt_nur_mit_profil(tmp_path):
-    quelle = (Path(__file__).resolve().parents[1] / "profile" / "duesseldorf_xml.yaml").read_text(encoding="utf-8")
+    quelle = (PROFILE / "duesseldorf_xml.yaml").read_text(encoding="utf-8")
     neu = (quelle.replace('kommune: Landeshauptstadt Düsseldorf', "kommune: Musterstadt")
                  .replace('ags: "05111000"', 'ags: "99999999"')
                  .replace("name: duesseldorf_xml", "name: musterstadt_xml"))
     (tmp_path / "musterstadt_xml.yaml").write_text(neu, encoding="utf-8")
     (tmp_path / "nrw_ergebnisplan.yaml").write_text(
-        (Path(__file__).resolve().parents[1] / "profile" / "nrw_ergebnisplan.yaml").read_text(encoding="utf-8"),
+        (PROFILE / "nrw_ergebnisplan.yaml").read_text(encoding="utf-8"),
         encoding="utf-8")
     p = lade_profil(str(tmp_path / "musterstadt_xml.yaml"))
-    zeilen, _fehler, _h = lies_xml(TESTDATEN / "duesseldorf/Ergebnisplaene_Teilergebnisplaene_2026_Entwurf.xml", p)
+    zeilen, _fehler, _h = lies_xml(daten("duesseldorf/Ergebnisplaene_Teilergebnisplaene_2026_Entwurf.xml"), p)
     assert zeilen
     assert {z.ags for z in zeilen} == {"99999999"}
     assert {z.kommune for z in zeilen} == {"Musterstadt"}

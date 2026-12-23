@@ -6,6 +6,7 @@ from pathlib import Path
 
 from .aufbau import baue_zeile, lesefehler
 from .modell import HaushaltsFehler
+from .pdf_leser import EINHEIT_RE
 from .zahlen import lies_betrag
 
 KOSTENART_RE = re.compile(r"^\s*(\d{8})\s*-\s*(.*?)\s*$")
@@ -46,6 +47,12 @@ def lies_csv(pfad: Path, profil: dict) -> tuple:
 
     if len(zeilen_roh) <= kopfzeilen:
         raise HaushaltsFehler(f"{name}: Keine Datenzeilen gefunden")
+
+    for row in zeilen_roh[:kopfzeilen]:
+        treffer = EINHEIT_RE.search(" ".join(row))
+        if treffer:
+            raise HaushaltsFehler(
+                f"{name}: Der Kopf nennt {treffer.group(1).strip()!r}, das Profil rechnet in Euro.")
 
     kopf = zeilen_roh[int(q.get("jahreszeile", kopfzeilen)) - 1]
     for pos, sp in zip(werte_spalten, spalten):

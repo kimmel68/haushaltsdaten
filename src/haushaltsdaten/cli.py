@@ -1,18 +1,19 @@
 """Kommandozeile: einlesen, vergleiche, profile.
 
-Exit-Codes: 0 alles ok, 1 Abweichungen oder nicht sicher gelesene Werte gefunden,
-2 Bedienfehler oder keine passende Seite.
+Exit-Codes: 0 keine Abweichung gefunden, 1 Abweichungen oder nicht sicher gelesene Werte,
+2 Bedienfehler, unlesbare Datei oder nichts übernommen.
 """
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
 from .ausgabe import lies_csv, pruefe_schema, schreibe_csv, schreibe_pruefbericht
 from .modell import HaushaltsFehler
 from .profil import ProfilFehler, liste_profile, lade_profil
-from .fundstellen import schreibe_fundstellen
+from .fundstellen import merkpfad, schreibe_fundstellen
 from .pruefung import doppelte_schluessel, pruefe
 from .vergleich import vergleiche
 
@@ -47,6 +48,8 @@ def _befehl_einlesen(args) -> int:
     if args.prozesse < 1:
         raise HaushaltsFehler("--prozesse muss mindestens 1 sein")
     profil = lade_profil(args.profil)
+    if Path(args.ausgabe).exists() and not Path(args.ausgabe).is_dir():
+        raise HaushaltsFehler(f"--ausgabe muss ein Ordner sein, {args.ausgabe} ist eine Datei")
     typ = profil["quelle"]["typ"]
     seiten = _seiten_bereich(args.seiten) if args.seiten else None
     if seiten and typ != "pdf":
@@ -68,10 +71,17 @@ def _befehl_einlesen(args) -> int:
             raise HaushaltsFehler(
                 "keine passende Seite gefunden"
                 + (f" im Bereich {args.seiten}" if args.seiten else "")
-                + " (Suchmuster im Profil prüfen)"
+                + (f"; {len(info['ohne_text'])} Seiten haben keinen lesbaren Text (gescannt?)"
+                   if info.get("ohne_text") else " (Suchmuster im Profil prüfen)")
             )
+        if not zeilen and info.get("kopf_widersprueche"):
+            raise HaushaltsFehler(f"Nichts übernommen. {info['kopf_widersprueche'][0]}.")
+    if not zeilen and not lesefehler:
+        raise HaushaltsFehler("keine Beträge gefunden (Datei und Profil prüfen)")
 
     zeilen, abweichungen, statistik = pruefe(zeilen, profil)
+    if not statistik["regeln_geprueft"]:
+        hinweise = [*hinweise, "Keine Summenregel konnte geprüft werden: Alle Beträge sind ungeprüft."]
     zuordnung = [f for f in lesefehler if f.art == "zuordnung_fehlt"] + doppelte_schluessel(zeilen)
     lesefehler = [f for f in lesefehler if f.art != "zuordnung_fehlt"]
     try:
@@ -101,6 +111,8 @@ def _befehl_einlesen(args) -> int:
     schreibe_pruefbericht(ausgabe / "pruefbericht.json", bericht)
     if typ == "pdf":
         schreibe_fundstellen(ausgabe, pfad, zeilen)
+        if not (ausgabe / merkpfad(pfad, ausgabe)).is_file():
+            print(f"Hinweis: Für die Ansicht die PDF nennen: haushaltsdaten ansicht {ausgabe} --pdf {args.datei}")
     else:
         (ausgabe / "fundstellen.json").unlink(missing_ok=True)
 
@@ -111,8 +123,15 @@ def _befehl_einlesen(args) -> int:
         f"ungeprüft: {bericht['zeilen_ungeprueft']}; Lesefehler: {len(lesefehler)}; "
         f"Zuordnungsfehler: {len(zuordnung)}"
     )
-    for a in zuordnung[:10]:
-        print(f"{a.art}: Seite {a.quelle_seite}: {a.meldung}", file=sys.stderr)
+    for a in [*zuordnung[:10], *lesefehler[:10]]:
+        ort = f"Seite {a.quelle_seite}" if a.quelle_seite else a.zeile
+        print(f"{a.art}: {ort}: {a.meldung}", file=sys.stderr)
+    for h in hinweise:
+        if "übersprungen" not in h:
+            print(f"Hinweis: {h}")
+    if not statistik["regeln_geprueft"]:
+        print("ACHTUNG: Nichts wurde nachgerechnet. Exit-Code 0 heißt hier nicht, dass die Zahlen stimmen.",
+              file=sys.stderr)
     print(f"Prüfbericht: {ausgabe / 'pruefbericht.json'}")
     return 1 if (abweichungen or lesefehler or zuordnung) else 0
 
@@ -170,7 +189,7 @@ def baue_parser() -> argparse.ArgumentParser:
     e.add_argument("--ausgabe", default="ausgabe", help="Zielordner (Standard: ausgabe)")
     e.add_argument("--seiten", help="PDF-Seiten, z. B. 90-110")
     e.add_argument("--prozesse", type=int, default=min(4, _cpu()), help="Anzahl Prozesse für PDF (Standard höchstens 4)")
-    e.add_argument("--dezimal", choices=("punkt", "komma"), default="punkt", help="Dezimalzeichen der Ausgabe")
+    e.add_argument("--dezimal", choices=("punkt", "komma"), default="komma", help="Dezimalzeichen der Ausgabe (Standard: komma)")
     e.set_defaults(func=_befehl_einlesen)
 
     v = unter.add_parser("vergleiche", help="Zwei Ausgabe-CSV vergleichen")
@@ -191,8 +210,20 @@ def baue_parser() -> argparse.ArgumentParser:
 
 
 def _cpu() -> int:
-    import os
     return os.cpu_count() or 1
+
+
+def _fehlertext(exc: Exception) -> str:
+    """Ein Satz: was los ist und was hilft."""
+    datei = getattr(exc, "filename", None)
+    if isinstance(exc, PermissionError):
+        return f"Kein Zugriff auf {datei}: Ist die Datei noch geöffnet (z. B. in Excel)? Schließen und neu starten."
+    if isinstance(exc, OSError):
+        return f"Datei oder Ordner nicht nutzbar: {datei or ''} ({exc.strerror or exc})."
+    if type(exc).__name__ in ("PdfiumError", "PdfminerException", "PDFSyntaxError"):
+        return "Die PDF ist leer, beschädigt, geschützt oder keine PDF. Bitte neu herunterladen."
+    kurz = " ".join(str(exc).split())[:200]
+    return f"Unerwarteter Fehler ({type(exc).__name__}: {kurz}). Details mit HAUSHALTSDATEN_DEBUG=1."
 
 
 def main(argv=None) -> int:
@@ -207,6 +238,11 @@ def main(argv=None) -> int:
         return args.func(args)
     except (HaushaltsFehler, ProfilFehler) as exc:
         print(f"haushaltsdaten: Fehler: {exc}", file=sys.stderr)
+        return 2
+    except Exception as exc:  # Exit 1 heißt "Abweichung"; ein Absturz darf nie so aussehen.
+        if os.environ.get("HAUSHALTSDATEN_DEBUG"):
+            raise
+        print(f"haushaltsdaten: Fehler: {_fehlertext(exc)}", file=sys.stderr)
         return 2
 
 

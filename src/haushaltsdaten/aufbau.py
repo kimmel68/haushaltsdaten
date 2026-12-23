@@ -10,10 +10,9 @@ CENT = Decimal("0.01")
 
 
 def einheit(z: Zeile) -> Decimal:
-    """Rundungseinheit eines gedruckten Betrags: 1 Euro bei ganzzahligem Betrag, sonst 0,01 Euro."""
-    if z.betrag_gedruckt == z.betrag_gedruckt.to_integral_value():
-        return EINS
-    return CENT
+    """Rundungseinheit eines gedruckten Betrags: 0,01 Euro, wenn er mit Nachkommastellen gedruckt ist
+    (auch ``0,00``), sonst 1 Euro."""
+    return CENT if z.betrag_gedruckt.as_tuple().exponent < 0 else EINS
 
 
 def vorzeichen_umkehr(profil: dict, kategorie: str) -> bool:

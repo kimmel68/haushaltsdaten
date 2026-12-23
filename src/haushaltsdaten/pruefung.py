@@ -74,7 +74,8 @@ def pruefe(zeilen: list, profil: dict) -> tuple:
                 continue
             ziel_z = ziel_rows[0]
             summe = sum((t.betrag for t in teile), Decimal("0"))
-            tol = sum((einheit_von(t) for t in teile), Decimal("0"))
+            # Ist die Summe selbst auf ganze Euro gedruckt, darf sie um diese Rundung abweichen.
+            tol = max(sum((einheit_von(t) for t in teile), Decimal("0")), einheit_von(ziel_z))
             regeln_geprueft += 1
             geprueft.update(id(t) for t in teile)
             geprueft.add(id(ziel_z))

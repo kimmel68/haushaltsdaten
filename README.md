@@ -9,23 +9,51 @@ gelesen oder zugeordnet werden kann, wird gemeldet, nicht geraten.
 
 ## Schnellstart
 
-Python 3.10 oder neuer, im Projektordner (die Profile liegen in `profile/`, daher `-e`):
+Python 3.10 oder neuer, im Projektordner. Umgebung anlegen und aktivieren (Windows, PowerShell oder
+Eingabeaufforderung):
 
 ```
 python -m venv .venv
-.venv/Scripts/python -m pip install -e ".[ansicht]"      # Linux/macOS: .venv/bin/python
-haushaltsdaten profile
-haushaltsdaten einlesen testdaten/dortmund/haushaltsplan-2025_2026.pdf --profil dortmund_pdf --ausgabe ausgabe/dortmund
-haushaltsdaten ansicht ausgabe/dortmund
+.venv\Scripts\activate
+python -m pip install -e ".[ansicht]"
 ```
 
+Linux/macOS: `python3 -m venv .venv`, dann `source .venv/bin/activate` und derselbe `pip`-Befehl.
+Verweigert PowerShell das Aktivieren, nimm die Eingabeaufforderung (`cmd`).
+
+Die Haushaltspläne liegen nicht im Repository. Für den ersten Versuch reicht der kleine Kölner Plan
+(0,6 MB; unter Linux/macOS `curl` statt `curl.exe`):
+
+```
+curl.exe -L --create-dirs -o testdaten/koeln/vn_verwaltung_1_hpl_2025_2026.pdf https://www.stadt-koeln.de/mediaasset/content/pdf20/vn_verwaltung_1_hpl_2025_2026.pdf
+haushaltsdaten profile
+haushaltsdaten einlesen testdaten/koeln/vn_verwaltung_1_hpl_2025_2026.pdf --profil koeln_pdf --ausgabe ausgabe/koeln
+haushaltsdaten ansicht ausgabe/koeln
+```
+
+`einlesen` meldet hier **eine Abweichung** (Exit-Code 1): Der Verrechnungssaldo 2023 (Zeile 33) ist im
+Plan selbst um 3.000.001 Euro höher als seine Teile. Die übrigen Adressen stehen in
+[testdaten/QUELLEN.md](testdaten/QUELLEN.md).
+
 `einlesen` schreibt `haushaltsdaten.csv`, `pruefbericht.json` und bei PDF `fundstellen.json`
-(Position jedes Betrags). Exit-Code 0: alles in Ordnung; 1: Abweichung, Lesefehler oder
-Zuordnungsfehler; 2: Bedienfehler.
+(Position jedes Betrags). Exit-Code 0: keine Abweichung gefunden (das heißt nicht, dass alles geprüft
+wurde: Zahl der geprüften Regeln und ungeprüften Beträge ansehen); 1: Abweichung, Lesefehler oder
+Zuordnungsfehler; 2: Bedienfehler, unlesbare Datei oder nichts übernommen.
+
+### Was gemeldet wird
+
+- Die Jahreszeile im Tabellenkopf (PDF, CSV) bzw. in den Angaben der XML-Datei muss zu `spalten` im
+  Profil passen. Seiten mit anderen Jahren, ohne Jahreszeile oder mit „TEUR“, „Mio.“ o. Ä. im Kopf
+  werden nicht übernommen. Passt keine Seite, bricht das Programm ab.
+- Eine Zeile mit bekannter Nummer und Bezeichnung ohne lesbaren Betrag ist ein Lesefehler.
+- Seiten ohne lesbaren Text (z. B. eingescannt) und Lücken in der Zeilenfolge stehen als Hinweis in
+  der Ausgabe und im Prüfbericht; sie ändern den Exit-Code nicht.
 
 `ansicht` öffnet einen Server, der nur auf `127.0.0.1` hört (Standard-Port 8765, `--port`). Die Adresse
 steht in der Ausgabe. Links Bereiche mit Suche, in der Mitte Zeilen mal Jahre, rechts die PDF-Seite;
-ein Klick auf einen Betrag markiert die Stelle. Liegt die PDF nicht mehr am alten Ort: `--pdf DATEI`.
+ein Klick auf einen Betrag markiert die Stelle. `fundstellen.json` merkt sich den Weg zur PDF
+nur relativ zum Ausgabeordner. Liegt die PDF auf einem anderen Laufwerk, führt der Weg über den
+Benutzerordner oder wurde sie verschoben, gib sie mit `--pdf DATEI` an.
 Eine Korrektur braucht eine Begründung und landet in `korrekturen.json`; `haushaltsdaten.csv` bleibt
 unverändert, `haushaltsdaten_korrigiert.csv` nennt in der Spalte `korrigiert` den Originalwert.
 
@@ -43,13 +71,14 @@ Vollständige Läufe mit den Dateien aus `testdaten/`, Stand 2026-12-23.
 | duisburg_pdf | Haushaltsplan 2025/2026 | 13.566 | 3.878 | 0 | 0 | 0 | 364 |
 | aachen_pdf | Haushaltsplan 2026, Band I | 62.778 | 22.800 | 0 | 0 | 0 | 0 |
 | duesseldorf_pdf | Teilergebnispläne, Entwurf 2026 | 39.498 | 10.896 | 0 | 0 | 0 | 0 |
-| koeln_pdf | 1. Veränderungsnachweis 2025/2026 | 231 | 56 | 0 | 0 | 0 | 35 |
+| koeln_pdf | 1. Veränderungsnachweis 2025/2026 | 231 | 63 | 1 | 0 | 0 | 0 |
 | duesseldorf_xml | Entwurf 2026 (XML) | 49.002 | 10.896 | 0 | 0 | 0 | 9.504 |
 | dortmund_csv | Gesamtergebnisplan (CSV) | 231 | 63 | 0 | 0 | 0 | 0 |
 | aachen_csv | Entwurf 2026 (CSV) | 14.876 | 0 | 0 | 0 | 0 | 14.876 |
 
 "0 Abweichungen" heißt: Die geprüften Summen gehen auf. Ungeprüfte Beträge stehen in keiner
-Summenregel.
+Summenregel. Die eine Abweichung in Köln steht so im Plan (Zeile 33, Jahr 2023). Bei centgenau
+gedruckten Beträgen dürfen Summen um einen Cent je Summand abweichen, bei ganzen Euro um 1 Euro.
 
 Gegenprobe Summe der Produktbereiche (Zeilen 10 und 17, alle Jahre) gegen den Gesamtergebnisplan:
 Duisburg weicht um höchstens 1 Euro ab (Rundung). In Dortmund zählt der Produktbereich 017
@@ -58,7 +87,9 @@ ist die Differenz genau sein Betrag. **Wer Produktbereiche addiert, lässt 017 w
 
 ## Format der CSV
 
-Semikolon, UTF-8 mit BOM, eine Zeile je Betrag.
+Semikolon, UTF-8 mit BOM, eine Zeile je Betrag, Dezimalkomma (`--dezimal punkt` für Programme, die
+einen Punkt erwarten). Textfelder, die mit `=`, `+`, `-`, `@`, Tab oder Zeilenumbruch beginnen, bekommen
+ein `'` davor, damit ein Tabellenprogramm sie nicht als Formel ausführt.
 
 | Spalte | Bedeutung |
 |---|---|
@@ -76,13 +107,14 @@ Semikolon, UTF-8 mit BOM, eine Zeile je Betrag.
 | pruefstatus | ok, abweichung, ungeprueft |
 
 Der Schlüssel `ebene`, `produkt_nr`, `konto`, `haushaltsjahr` ist bei PDF-Quellen eindeutig, sonst
-meldet der Lauf `doppelter_schluessel`. Dezimalzeichen mit `--dezimal punkt|komma`.
+meldet der Lauf `doppelter_schluessel`.
 
 ## Neues Profil anlegen
 
 1. Im PDF eine Seite mit Ergebnisplan ansehen: Tabellenkopf (welches Jahr ist Ergebnis, Ansatz,
    Planung?), Kopfzeile des Bereichs, Zeilen ab 27.
-2. Ein ähnliches Profil aus `profile/` kopieren, z. B. `dortmund_pdf.yaml`; `name`, `kommune`, `ags`,
+2. Ein ähnliches Profil aus `src/haushaltsdaten/profile/` in einen eigenen Ordner `profile/`
+   kopieren, z. B. `dortmund_pdf.yaml`; `name`, `kommune`, `ags`,
    `planjahr` anpassen. `erbt: nrw_ergebnisplan.yaml` liefert die Zeilen 1 bis 26.
 3. `spalten`: je Zahlenspalte `jahr` und `art`, genau wie im Tabellenkopf.
 4. `vorzeichen`: je Kategorie `gleich` oder `umkehr`, damit Aufwand in `betrag` negativ wird.
