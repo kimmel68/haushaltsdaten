@@ -82,6 +82,8 @@ def _befehl_einlesen(args) -> int:
     zeilen, abweichungen, statistik = pruefe(zeilen, profil)
     if not statistik["regeln_geprueft"]:
         hinweise = [*hinweise, "Keine Summenregel konnte geprüft werden: Alle Beträge sind ungeprüft."]
+    if profil.get("hinweis"):
+        hinweise = [profil["hinweis"], *hinweise]
     zuordnung = [f for f in lesefehler if f.art == "zuordnung_fehlt"] + doppelte_schluessel(zeilen)
     lesefehler = [f for f in lesefehler if f.art != "zuordnung_fehlt"]
     try:
@@ -112,7 +114,7 @@ def _befehl_einlesen(args) -> int:
     if typ == "pdf":
         schreibe_fundstellen(ausgabe, pfad, zeilen)
         if not (ausgabe / merkpfad(pfad, ausgabe)).is_file():
-            print(f"Hinweis: Für die Ansicht die PDF nennen: haushaltsdaten ansicht {ausgabe} --pdf {args.datei}")
+            print(f"Hinweis: Für die Ansicht die PDF nennen: haushaltsdaten ansicht \"{ausgabe}\" --pdf \"{args.datei}\"")
     else:
         (ausgabe / "fundstellen.json").unlink(missing_ok=True)
 

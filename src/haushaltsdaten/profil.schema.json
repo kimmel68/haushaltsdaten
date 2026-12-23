@@ -10,6 +10,7 @@
     "ags": {"type": "string", "pattern": "^[0-9]{8}$"},
     "planjahr": {"type": "integer", "minimum": 1900, "maximum": 2200},
     "beschreibung": {"type": "string"},
+    "hinweis": {"type": "string"},
     "erbt": {"type": "string"},
     "ebene": {"enum": ["gesamt", "produktbereich", "produktgruppe", "produkt", "amt", "eigenbetrieb", "sonderhaushalt", "bezirk"]},
     "tabellen": {

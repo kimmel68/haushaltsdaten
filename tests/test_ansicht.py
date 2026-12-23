@@ -1,8 +1,10 @@
 """Prüfansicht: Seitenbild, Fundstelle, Korrektur, Schutz."""
 import json
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
+import pdfbau
 from conftest import daten
 from haushaltsdaten.ausgabe import lies_csv
 from haushaltsdaten.cli import main
@@ -98,3 +100,34 @@ def test_csv_download_gefiltert_und_alles(client, ordner, tmp_path):
     assert len(alles.content.decode("utf-8-sig").splitlines()) == len(lies_csv(ordner / "haushaltsdaten.csv")) + 1
     leer = client.get("/api/csv?nur=abweichung").content.decode("utf-8-sig").splitlines()
     assert len(leer) == 1
+
+
+# P5-103
+def test_kopfzeile_kennt_fehlende_seiten(tmp_path):
+    from haushaltsdaten.ansicht import erstelle_app
+    pdf, profil = pdfbau.muster(tmp_path, [pdfbau.planseite(), pdfbau.planseite(amt=11, kopfzusatz="in 1000 EUR"),
+                                           pdfbau.planseite(amt=12, jahre=(2030, 2031, 2032))])
+    ziel = tmp_path / "out"
+    assert main(["einlesen", str(pdf), "--profil", str(profil), "--prozesse", "1", "--ausgabe", str(ziel)]) == 1
+    c = fastapi_testclient.TestClient(erstelle_app(ziel, pdf, port=8765), base_url=BASIS)
+    antwort = c.get("/api/bereiche").json()
+    assert (antwort["seiten_fehlen"], antwort["zeilen_fehlen"]) == (2, 0)
+
+
+# P5-104
+def test_korrekturen_neben_vielen_abfragen(tmp_path):
+    from haushaltsdaten.ansicht import erstelle_app
+    pdf, profil = pdfbau.muster(tmp_path, [pdfbau.planseite()])
+    ziel = tmp_path / "out"
+    assert main(["einlesen", str(pdf), "--profil", str(profil), "--prozesse", "1", "--ausgabe", str(ziel)]) == 0
+    c = fastapi_testclient.TestClient(erstelle_app(ziel, pdf, port=8765), base_url=BASIS)
+
+    def lesen(_):
+        return c.get("/api/bereich/0").status_code
+
+    def schreiben(i):
+        return c.post("/api/korrektur", json={"id": i % 9, "betrag": f"{i},00", "begruendung": "Test"}, headers=ORIGIN).status_code
+
+    with ThreadPoolExecutor(8) as pool:
+        ergebnis = list(pool.map(lambda i: schreiben(i) if i % 3 == 0 else lesen(i), range(300)))
+    assert set(ergebnis) == {200}

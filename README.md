@@ -45,8 +45,8 @@ Zuordnungsfehler; 2: Bedienfehler, unlesbare Datei oder nichts übernommen.
 ### Was gemeldet wird
 
 - Die Jahreszeile im Tabellenkopf (PDF, CSV) bzw. in den Angaben der XML-Datei muss zu `spalten` im
-  Profil passen. Seiten mit anderen Jahren, ohne Jahreszeile oder mit „TEUR“, „Mio.“ o. Ä. im Kopf
-  werden nicht übernommen. Passt keine Seite, bricht das Programm ab.
+  Profil passen. Seiten mit anderen Jahren, ohne Jahreszeile oder mit einer Einheit wie
+  „TEUR“, „in 1000 €“ oder „Mio.“ im Kopf oder unter der Tabelle werden nicht übernommen. Passt keine Seite, bricht das Programm ab.
 - Eine Zeile mit bekannter Nummer und Bezeichnung ohne lesbaren Betrag ist ein Lesefehler.
 - Seiten ohne lesbaren Text (z. B. eingescannt) und Lücken in der Zeilenfolge stehen als Hinweis in
   der Ausgabe und im Prüfbericht; sie ändern den Exit-Code nicht.
@@ -60,8 +60,8 @@ Eine Korrektur braucht eine Begründung und landet in `korrekturen.json`; `haush
 unverändert, `haushaltsdaten_korrigiert.csv` nennt in der Spalte `korrigiert` den Originalwert.
 
 Unter Windows geht es auch ohne Kommandozeile: `starten.bat` doppelklicken und eine Stadt wählen. Beim
-ersten Mal wird der Plan eingelesen (etwa eine Minute), danach öffnet sich die Ansicht im Browser. Die
-PDF-Dateien müssen in `testdaten/` liegen, die Adressen stehen in `testdaten/QUELLEN.md`.
+ersten Mal lädt es den Plan von der Seite der Stadt und liest ihn ein (etwa eine Minute), danach öffnet
+sich die Ansicht im Browser. Die Adressen stehen in `testdaten/QUELLEN.md`.
 
 ## Geprüfte Kommunen
 
@@ -71,7 +71,7 @@ Vollständige Läufe mit den Dateien aus `testdaten/`, Stand 2026-12-23.
 |---|---|---:|---:|---:|---:|---:|---:|
 | dortmund_pdf | Haushaltsplan 2025/2026 | 20.006 | 5.796 | 0 | 0 | 0 | 0 |
 | duisburg_pdf | Haushaltsplan 2025/2026 | 13.566 | 3.878 | 0 | 0 | 0 | 364 |
-| aachen_pdf | Haushaltsplan 2026, Band I | 62.778 | 22.800 | 0 | 0 | 0 | 0 |
+| aachen_pdf | Haushaltsplan 2026, Band I, nur Kostenarten je Vorhaben | 62.778 | 22.800 | 0 | 0 | 0 | 0 |
 | duesseldorf_pdf | Teilergebnispläne, Entwurf 2026 | 39.498 | 10.896 | 0 | 0 | 0 | 0 |
 | koeln_pdf | 1. Veränderungsnachweis 2025/2026 | 231 | 63 | 1 | 0 | 0 | 0 |
 | duesseldorf_xml | Entwurf 2026 (XML) | 49.002 | 10.896 | 0 | 0 | 0 | 9.504 |
@@ -135,6 +135,9 @@ meldet der Lauf `doppelter_schluessel`.
 - Keine gescannten PDFs (keine Texterkennung).
 - Gelesen werden Ergebnispläne. Teilfinanzpläne und Investitionsübersichten kommen in den
   Dokumenten vor, werden aber nicht gelesen.
+- Aachen (PDF): nur die Kostenarten je Vorhaben ab S. 1506, nicht der Gesamtergebnisplan (S. 183) und nicht
+  die Blätter der Produktbereiche (ab S. 193). Die Ebene `bezirk` wiederholt Beträge der Vorhaben; wer
+  addiert, lässt sie weg.
 - Lässt ein Plan leere Zeilen weg, bleiben die betroffenen Summen ungeprüft.
 - Köln: nur der Ergebnisplan "inkl. VN" (S. 45), nicht die Fassung "vor VN" (S. 11).
 - Duisburg S. 101 wiederholt S. 100 wortgleich; sie wird einmal übernommen und im Prüfbericht genannt.

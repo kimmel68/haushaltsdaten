@@ -435,7 +435,7 @@ for (const id of ["nur-abweichung", "nur-ungeprueft"]) {
 
 // Was den ganzen Plan betrifft, steht offen oben. Einzelheiten zu Seiten bleiben zum Aufklappen.
 function zeigeMeldungen() {
-  const nebenbei = /übersprungen|wiederholt|^Veraltete Korrektur/;
+  const nebenbei = /übersprungen|^Seite \d+ wiederholt|^Veraltete Korrektur/;
   const wichtig = uebersicht.meldungen.filter((m) => !m.seite && !nebenbei.test(m.text));
   const uebrig = uebersicht.meldungen.filter((m) => !wichtig.includes(m));
   const saetze = wichtig.map((m) => m.text);
@@ -472,7 +472,9 @@ function zeigeMeldungen() {
   document.title = titel + ": Beträge prüfen";
   $("stand").textContent = `${anzahl(betraege, "Betrag", "Beträge")} aus ${uebersicht.datei}: ` +
     (abweichungen ? anzahl(abweichungen, "Abweichung", "Abweichungen") : "keine Abweichung") +
-    (ungeprueft ? `, ${zahl(ungeprueft)} ungeprüft` : ", keiner ungeprüft");
+    (ungeprueft ? `, ${zahl(ungeprueft)} ungeprüft` : ", keiner ungeprüft") +
+    (uebersicht.seiten_fehlen ? `. Nicht übernommen: ${anzahl(uebersicht.seiten_fehlen, "Seite", "Seiten")}` : "") +
+    (uebersicht.zeilen_fehlen ? `. Nicht lesbar: ${anzahl(uebersicht.zeilen_fehlen, "Zeile", "Zeilen")}` : "");
   for (const [id, n] of [["nur-abweichung", abweichungen], ["nur-ungeprueft", ungeprueft]]) {
     $(id).disabled = !n;
     $(id).nextElementSibling.textContent += ` (${zahl(n)})`;

@@ -366,7 +366,14 @@ CARRY = "\x00vorherige-seite"  # Block wird nach dem Zusammenführen der Seiten 
 
 JAHR_RE = re.compile(r"(19|20)\d\d")
 # Beträge in Tausend oder Millionen: Die Profile rechnen in Euro.
-EINHEIT_RE = re.compile(r"(?<![A-Za-zÄÖÜäöüß])(TEUR|T€|[Tt]sd\.?|[Ii]n [Tt]ausend|[Ii]n 1\.000 |[Mm]io\.|[Mm]illionen)(?![a-zäöüß])")
+_EURO = r"(?:€|EURO?)"
+_EINHEIT = (rf"T[\s-]?{_EURO}|k[\s-]?{_EURO}|Tsd\.?|in\s+Tausend|Tausend[\s-]?{_EURO}"
+            rf"|(?:in|x|×)\s*1[.\s]?000(?![.,]?\d)|1[.\s]?000\s?{_EURO}"
+            r"|Mio\.?|Mrd\.?|Million(?:en)?|Milliarden?")
+EINHEIT_RE = re.compile(rf"(?<![A-Za-zÄÖÜäöüß\d.,])({_EINHEIT})(?![A-Za-zÄÖÜäöüß\d])", re.IGNORECASE)
+# Unter der Tabelle stehen auch Sätze mit Beträgen („kostet 2 Mio. €“). Dort zählt nur eine Angabe zur Einheit.
+EINHEIT_FUSS_RE = re.compile(
+    rf"(?:^|\b(?:Angaben?|Beträge|Werte|Zahlen|alles)\b[^.]*?\s)\W*(?:in\s+)?({_EINHEIT})(?:\s*{_EURO})?\W*$", re.IGNORECASE)
 
 
 def _jahreszeile(zeile: list, mindestens: int) -> Optional[list]:
@@ -480,9 +487,14 @@ def lies_seite(seite, profil: dict, seitenzahl: int, datei: str, abschnitt: int 
     erwartet = [sp["jahr"] for sp in spalten]
     widerspruch = None
     einheit = next((m.group(1) for z in zeilen[:erste] if (m := EINHEIT_RE.search(_zeilentext(z)))), None)
+    ort = "Seitenkopf"
+    if not einheit:
+        ort = "Seitenfuß"
+        einheit = next((m.group(1) for z in zeilen[max(benutzt) + 1:]
+                        if (m := EINHEIT_FUSS_RE.search(_zeilentext(z).strip()))), None)
     falsch = next((j for _i, j in jahreszeilen if j != erwartet), None)
     if einheit:
-        widerspruch = (f"Der Seitenkopf nennt „{einheit.strip()}“, das Profil rechnet in Euro: Seite nicht "
+        widerspruch = (f"Der {ort} nennt „{einheit.strip()}“, das Profil rechnet in Euro: Seite nicht "
                        "übernommen, die Einheit im Plan prüfen")
     elif falsch:
         widerspruch = (f"Die Jahre im Tabellenkopf ({', '.join(map(str, falsch))}) passen nicht zum Profil "

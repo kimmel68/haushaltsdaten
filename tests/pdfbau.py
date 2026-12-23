@@ -74,11 +74,13 @@ ZEILEN = [
 ]
 
 
-def planseite(amt: int = 10, jahre=(2025, 2026, 2027), zeilen=ZEILEN, kopfzusatz: str = "") -> str:
+def planseite(amt: int = 10, jahre=(2025, 2026, 2027), zeilen=ZEILEN, kopfzusatz: str = "", fuss: str = "") -> str:
     """Eine Tabellenseite; ``zeilen`` sind (Bezeichnung, Zellen), Zellen dürfen Text wie 'k. A.' sein."""
     teile = [_text(40, 760, f"Amt {amt}"), _text(40, 740, "Teilergebnisplan")]
     if kopfzusatz:
         teile.append(_text(300, 750, kopfzusatz))
+    if fuss:
+        teile.append(_text(40, 60, fuss))
     teile += [rechts(350 + 80 * i, 720, str(j)) for i, j in enumerate(jahre)]
     for n, (name, zellen) in enumerate(zeilen):
         y = 700 - 14 * n

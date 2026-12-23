@@ -8,6 +8,7 @@ import pytest
 import pdfbau
 from haushaltsdaten.ausgabe import csv_text, lies_csv
 from haushaltsdaten.cli import main
+from haushaltsdaten.pdf_leser import EINHEIT_FUSS_RE, EINHEIT_RE
 from haushaltsdaten.profil import lade_profil
 
 QUELLE_CSV = "x,y,2026,2027,2028,2029\r\na,b,Entwurf,Plan,Plan,Plan\r\n"
@@ -53,6 +54,38 @@ def test_fehlende_jahreszeile_und_tausend_euro(tmp_path, capsys):
     assert rc == 1 and b["zeilen"] == 9
     meldungen = {a["quelle_seite"]: a["meldung"] for a in b["zuordnungsfehler"]}
     assert "Jahreszeile" in meldungen[2] and "TEUR" in meldungen[3]
+
+
+# P5-101
+@pytest.mark.parametrize("text", [
+    "in 1000 €", "in 1.000 €", "in 1.000€", "in 1 000 EUR", "(1.000 €)", "Mio €", "Mio. Euro", "in T €", "in T EUR", "T€",
+    "(T€)", "- in T€ -", "TEUR", "Teuro", "T-Euro", "in k€", "Tausend Euro", "in Tausend €", "in TSD €", "Tsd.Euro",
+    "Mrd. Euro", "in Millionen Euro", "in Milliarden €"])
+def test_einheit_wird_erkannt(text):
+    for davor in ("", "Angaben ", "Ergebnisplan 2026 "):
+        assert EINHEIT_RE.search(davor + text), davor + text
+    assert EINHEIT_FUSS_RE.search("Alle Angaben " + text) and EINHEIT_FUSS_RE.search(text)
+
+
+@pytest.mark.parametrize("text", [
+    "Angaben in Euro", "in €", "Ergebnis 2024 in EUR", "Amt 1000 Rat", "Produkt 100000 Kita €", "Betrag 11.000 €",
+    "Haushalt €", "Stadt € 2026", "Tausendfüßler", "Millionärsweg", "in 1.000.000", "Musik Euro"])
+def test_einheit_euro_bleibt_erlaubt(text):
+    assert not EINHEIT_RE.search(text) and not EINHEIT_FUSS_RE.search(text)
+
+
+def test_satz_unter_der_tabelle_ist_keine_einheit():
+    for satz in ("Der Neubau kostet 2 Mio. €", "Die Umlage steigt um 300 T€.", "Zuschuss von 1.000 €"):
+        assert not EINHEIT_FUSS_RE.search(satz), satz
+
+
+def test_einheit_im_kopf_und_im_fuss_der_seite(tmp_path, capsys):
+    rc, b = _lauf(tmp_path, [pdfbau.planseite(fuss="Der Neubau kostet 2 Mio. EUR"),
+                             pdfbau.planseite(amt=11, kopfzusatz="in 1000 EUR"),
+                             pdfbau.planseite(amt=12, fuss="Alle Angaben in T EUR")])
+    assert rc == 1 and b["zeilen"] == 9
+    meldungen = {a["quelle_seite"]: a["meldung"] for a in b["zuordnungsfehler"]}
+    assert "Seitenkopf nennt „in 1000“" in meldungen[2] and "Seitenfuß nennt „T EUR“" in meldungen[3]
 
 
 def test_xml_falsche_jahre(tmp_path, capsys):

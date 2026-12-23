@@ -6,6 +6,9 @@ kommune: Stadt Aachen
 ags: "05334002"
 planjahr: 2026
 beschreibung: Haushaltsplan 2026 Band I, Ergebnisplan nach Kostenarten je PSP-Element
+hinweis: >-
+  Aachen: Gelesen werden nur die Kostenarten je Vorhaben (ab S. 1506), nicht der Gesamtergebnisplan und
+  nicht die Produktbereiche. Die Ebene „bezirk“ wiederholt Beträge der Vorhaben, bitte nicht zusammen addieren.
 erbt: nrw_ergebnisplan.yaml
 ebene: produkt
 vorzeichen: {ertrag: umkehr, aufwand: umkehr, ergebnis: umkehr}

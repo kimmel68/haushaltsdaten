@@ -96,6 +96,7 @@ class Daten:
             self.seitenzahl = len(doc)
             doc.close()
         self.sperre = threading.Lock()
+        self.korrektur_sperre = threading.RLock()  # Windows ersetzt keine Datei, die gerade gelesen wird
         self._gliedere()
 
     def _json(self, name: str) -> dict:
@@ -141,7 +142,9 @@ class Daten:
     def korrekturen(self) -> tuple:
         """(gültige Korrekturen je Zeilennummer, veraltete Einträge)."""
         gueltig, veraltet = {}, []
-        for k in self._json(KORREKTUR_NAME).get("korrekturen", []):
+        with self.korrektur_sperre:
+            eintraege = self._json(KORREKTUR_NAME).get("korrekturen", [])
+        for k in eintraege:
             i = k["id"]
             if (0 <= i < len(self.zeilen) and self._schluessel(self.zeilen[i]) == k["schluessel"]
                     and self.zeilen[i]["betrag"] == k["original"]):
@@ -151,7 +154,7 @@ class Daten:
         return gueltig, veraltet
 
     def korrigiere(self, i: int, betrag: Decimal, begruendung: str) -> None:
-        with self.sperre:
+        with self.korrektur_sperre:
             gueltig, veraltet = self.korrekturen()
             z = self.zeilen[i]
             if betrag == Decimal(z["betrag"]):
@@ -192,9 +195,11 @@ class Daten:
                 "id": nr, "ebene": ebene, "produkt_nr": produkt_nr, "produkt_name": name, "betraege": len(ids),
                 "abweichungen": status.count("abweichung"), "ungeprueft": status.count("ungeprueft"),
             })
+        einzeln = [*self.bericht.get("lesefehler", []), *self.bericht.get("zuordnungsfehler", [])]
+        seiten_fehlen = {m["quelle_seite"] for m in einzeln if m.get("zeile") == "Seite"}
         meldungen = [
             {"seite": m.get("quelle_seite"), "text": f"{m['art']}: {m.get('zeile', '')} {m['meldung']}"}
-            for m in [*self.bericht.get("lesefehler", []), *self.bericht.get("zuordnungsfehler", [])]
+            for m in einzeln
         ]
         meldungen += [{"seite": None, "text": h} for h in self.bericht.get("hinweise", [])]
         meldungen += [{"seite": None, "text": f"Veraltete Korrektur (CSV wurde neu eingelesen): {k['schluessel']}"}
@@ -204,6 +209,8 @@ class Daten:
             "planjahr": self.zeilen[0]["planjahr"] if self.zeilen else None,
             "datei": self.zeilen[0]["quelle_datei"] if self.zeilen else "",
             "hat_pdf": self.pdf is not None, "bereiche": bereiche, "meldungen": meldungen,
+            "seiten_fehlen": len(seiten_fehlen),
+            "zeilen_fehlen": sum(1 for m in self.bericht.get("lesefehler", []) if m.get("zeile") != "Seite"),
         }
 
     def bereich(self, nr: int) -> dict:
