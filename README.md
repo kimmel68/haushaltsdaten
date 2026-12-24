@@ -9,6 +9,8 @@ gelesen oder zugeordnet werden kann, wird gemeldet, nicht geraten.
 
 ![Betrag anklicken, Fundstelle im PDF sehen](docs/bilder/ergebnis.png)
 
+<sub>Beispiel: Teilergebnispläne, Entwurf 2026. Daten: Landeshauptstadt Düsseldorf, [CC BY 3.0 DE](https://creativecommons.org/licenses/by/3.0/de/).</sub>
+
 ## Schnellstart
 
 Python 3.10 oder neuer, im Projektordner. Umgebung anlegen und aktivieren (Windows, PowerShell oder
